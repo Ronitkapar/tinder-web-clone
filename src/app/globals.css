@@ -1,0 +1,243 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --tinder-pink: #fd267a;
+  --tinder-coral: #ff6036;
+  --tinder-gradient: linear-gradient(225deg, #fd267a 0%, #ff6036 100%);
+  --tinder-gradient-horizontal: linear-gradient(90deg, #fd267a 0%, #ff6036 100%);
+
+  --action-rewind: #f5c518;
+  --action-nope: #ff4458;
+  --action-superlike: #21b8ff;
+  --action-like: #21d07c;
+  --action-boost: #9b51e0;
+
+  --surface-stage: #f0f2f4;
+  --surface-sidebar: #ffffff;
+  --surface-card: #ffffff;
+  --surface-subtle: #f5f7f9;
+  --surface-hover: #f0f2f4;
+  --surface-overlay: rgba(17, 20, 24, 0.56);
+
+  --border-subtle: #e8ebee;
+  --border-strong: #d4dbe2;
+
+  --text-primary: #21262e;
+  --text-secondary: #4e5662;
+  --text-muted: #656e7b;
+
+  --shadow-card: 0 12px 32px rgba(17, 20, 24, 0.14), 0 2px 6px rgba(17, 20, 24, 0.06);
+  --shadow-elevated: 0 18px 44px rgba(17, 20, 24, 0.18), 0 4px 12px rgba(17, 20, 24, 0.08);
+  --shadow-dock: 0 6px 18px rgba(17, 20, 24, 0.1);
+  --radius-card: 16px;
+}
+
+html.dark {
+  color-scheme: dark;
+  --surface-stage: #111418;
+  --surface-sidebar: #000000;
+  --surface-card: #111418;
+  --surface-subtle: #181c22;
+  --surface-hover: #1d2229;
+  --surface-overlay: rgba(0, 0, 0, 0.72);
+
+  --border-subtle: #21262e;
+  --border-strong: #2f3640;
+
+  --text-primary: #f0f2f4;
+  --text-secondary: #c2c8d1;
+  --text-muted: #939ba7;
+
+  --shadow-card: 0 14px 36px rgba(0, 0, 0, 0.52), 0 2px 8px rgba(0, 0, 0, 0.36);
+  --shadow-elevated: 0 20px 48px rgba(0, 0, 0, 0.64), 0 4px 14px rgba(0, 0, 0, 0.44);
+  --shadow-dock: 0 6px 20px rgba(0, 0, 0, 0.48);
+}
+
+@theme inline {
+  --font-sans: var(--font-plus-jakarta-sans), system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+
+  --color-tinder-pink: var(--tinder-pink);
+  --color-tinder-coral: var(--tinder-coral);
+  --color-stage: var(--surface-stage);
+  --color-sidebar: var(--surface-sidebar);
+  --color-card: var(--surface-card);
+  --color-subtle: var(--surface-subtle);
+  --color-hover: var(--surface-hover);
+  --color-line: var(--border-subtle);
+  --color-line-strong: var(--border-strong);
+  --color-ink: var(--text-primary);
+  --color-ink-secondary: var(--text-secondary);
+  --color-ink-muted: var(--text-muted);
+
+  --color-rewind: var(--action-rewind);
+  --color-nope: var(--action-nope);
+  --color-superlike: var(--action-superlike);
+  --color-like: var(--action-like);
+  --color-boost: var(--action-boost);
+}
+
+@layer base {
+  html,
+  body {
+    height: 100%;
+    background-color: var(--surface-stage);
+    color: var(--text-primary);
+    font-family: var(--font-plus-jakarta-sans), system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  button,
+  a,
+  input,
+  select,
+  textarea {
+    &:focus-visible {
+      outline: 2px solid var(--tinder-pink);
+      outline-offset: 2px;
+    }
+  }
+}
+
+.bg-tinder-gradient {
+  background-image: var(--tinder-gradient);
+}
+
+.bg-tinder-gradient-horizontal {
+  background-image: var(--tinder-gradient-horizontal);
+}
+
+.text-tinder-gradient {
+  background-image: var(--tinder-gradient);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.shadow-card {
+  box-shadow: var(--shadow-card);
+}
+
+.shadow-elevated {
+  box-shadow: var(--shadow-elevated);
+}
+
+.shadow-dock {
+  box-shadow: var(--shadow-dock);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Crisp custom scrollbars for desktop panels */
+.tinder-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(147, 155, 167, 0.4) transparent;
+}
+
+.tinder-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.tinder-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.tinder-scroll::-webkit-scrollbar-thumb {
+  background-color: rgba(147, 155, 167, 0.35);
+  border-radius: 9999px;
+}
+
+.tinder-scroll::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(147, 155, 167, 0.6);
+}
+
+/* Work Mode privacy disguise blur */
+html.work-mode img[data-profile-photo="true"],
+.work-mode-active .work-mode-blur {
+  filter: blur(22px) grayscale(0.75) opacity(0.65);
+  transition: filter 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Custom range sliders */
+input[type="range"].tinder-range {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 4px;
+  border-radius: 9999px;
+  background: transparent;
+  cursor: pointer;
+}
+
+input[type="range"].tinder-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 22px;
+  width: 22px;
+  border-radius: 9999px;
+  background: #ffffff;
+  border: 2px solid #fd267a;
+  box-shadow: 0 2px 8px rgba(17, 20, 24, 0.22);
+  cursor: grab;
+  transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 140ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+input[type="range"].tinder-range::-webkit-slider-thumb:hover {
+  transform: scale(1.08);
+  box-shadow: 0 3px 12px rgba(253, 38, 122, 0.34);
+}
+
+input[type="range"].tinder-range::-webkit-slider-thumb:active {
+  cursor: grabbing;
+  transform: scale(1.12);
+}
+
+input[type="range"].tinder-range::-moz-range-thumb {
+  height: 22px;
+  width: 22px;
+  border-radius: 9999px;
+  background: #ffffff;
+  border: 2px solid #fd267a;
+  box-shadow: 0 2px 8px rgba(17, 20, 24, 0.22);
+  cursor: grab;
+  transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 140ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.tinder-dual-range {
+  position: relative;
+  height: 24px;
+  display: flex;
+  align-items: center;
+}
+
+.tinder-dual-range input[type="range"].tinder-range {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  margin: 0;
+}
+
+.tinder-dual-range input[type="range"].tinder-range::-webkit-slider-thumb {
+  pointer-events: auto;
+}
+
+.tinder-dual-range input[type="range"].tinder-range::-moz-range-thumb {
+  pointer-events: auto;
+}
+
+/* Reduced motion preference */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
