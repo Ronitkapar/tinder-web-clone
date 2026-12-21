@@ -1,6 +1,5 @@
--- Tinder Web Replica - Idempotent SQL Seed
--- Safe to run multiple times via Supabase SQL Editor or MCP execute_sql.
--- Demo account: demo@tinderclone.app / TinderDemo2026!
+-- Tinder Web Replica - Full Idempotent Seed (35 profiles, 105 photos, 10 likes, 7 matches)
+-- Safe and idempotent to run multiple times via Supabase SQL Editor or MCP execute_sql.
 
 create extension if not exists pgcrypto;
 set search_path = public, extensions, auth;
@@ -9,1247 +8,154 @@ do $$
 declare
   v_demo_id uuid;
   v_uid uuid;
+  v_other_id uuid;
   v_match_id uuid;
   v_ua uuid;
   v_ub uuid;
-  v_other_id uuid;
   v_msg_count integer;
+  v_like_idx integer := 0;
   v_demo_pw text := crypt('TinderDemo2026!', gen_salt('bf'));
   v_seed_pw text := crypt('TinderSeed2026!#NoLogin', gen_salt('bf'));
+  r record;
+  m record;
+  msg record;
+  v_photo_url text;
+  v_photo_idx integer;
+  v_profiles jsonb := '[{"id":"10000000-0000-4000-8000-000000000001","email":"demo@tinderclone.app","is_demo":true,"display_name":"Alex Rivera","birth_date":"1999-03-14","gender":"Man","interested_in":"everyone","bio":"Product designer who takes pour-over coffee slightly too seriously, collects vinyl I swear I''ll listen to, and always knows a taco spot within 10 minutes. Tell me your most controversial food take.","job_title":"Product Designer","company":"Linear Labs","school":"UC Berkeley","city":"San Francisco","latitude":37.7749,"longitude":-122.4194,"height_cm":180,"zodiac":"Pisces","drinking":"Socially on weekends","smoking":"Non-smoker","workout":"Often","looking_for":"Long-term, open to short","anthem_title":"Electric Feel","anthem_artist":"MGMT","anthem_cover_url":"https://images.unsplash.com/photo-1470225620780-dba8ba36b745?w=900&h=1200&fit=crop&q=85","interests":["Coffee","Design","Vinyl Records","Travel","Street Food","Hiking"],"prompts":[{"question":"A perfect Sunday looks like","answer":"Ferry Building farmers market, a slow walk through Golden Gate Park, and cooking way too much pasta."},{"question":"My green flag is","answer":"I''ll remember your exact coffee order after one date and make us a road-trip playlist before we leave."}],"verified":true,"explore_tags":["coffee-date","creative-minds","foodies","music-lovers"],"photos":["https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=900&h=1200&fit=crop&crop=faces&q=85","https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?w=900&h=1200&fit=crop&q=85","https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=900&h=1200&fit=crop&q=85"],"minutes_ago":2,"pre_liked":null},{"id":"10000000-0000-4000-8000-000000000002","email":"maya.chen@seed.tinderclone.app","is_demo":false,"display_name":"Maya Chen","birth_date":"1999-07-22","gender":"Woman","interested_in":"everyone","bio":"Architectural photographer chasing golden hour and flaky croissants across the Bay. Half-marathoner by morning, natural wine enthusiast by night.","job_title":"Architectural Photographer","company":"Studio Norte","school":"RISD","city":"San Francisco","latitude":37.7835,"longitude":-122.4089,"height_cm":168,"zodiac":"Cancer","drinking":"Socially on weekends","smoking":"Non-smoker","workout":"Often","looking_for":"Long-term partner","anthem_title":"Pink + White","anthem_artist":"Frank Ocean","anthem_cover_url":"https://images.unsplash.com/photo-1487180144351-b8472da7d491?w=900&h=1200&fit=crop&q=85","interests":["Photography","Architecture","Coffee","Natural Wine","Travel","Art Galleries"],"prompts":[{"question":"The quickest way to my heart is","answer":"An unprompted postcard, a good cardamom bun, and knowing where to find the best rooftop view."},{"question":"Two truths and a lie","answer":"I''ve photographed 14 countries, I can solve a Rubik''s cube in under a minute, I hate matcha."}],"verified":true,"explore_tags":["creative-minds","coffee-date","serious-daters","travelers"],"photos":["https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=900&h=1200&fit=crop&crop=faces&q=85","https://images.unsplash.com/photo-1452587925148-ce544e77e70d?w=900&h=1200&fit=crop&q=85","https://images.unsplash.com/photo-1509042239860-f550ce710b93?w=900&h=1200&fit=crop&q=85"],"minutes_ago":4,"pre_liked":"superlike"},{"id":"10000000-0000-4000-8000-000000000003","email":"liam.park@seed.tinderclone.app","is_demo":false,"display_name":"Liam Park","birth_date":"1997-11-03","gender":"Man","interested_in":"everyone","bio":"Sound engineer & weekend trail runner. Will happily debate the best ramen in Japantown or lend you a jacket at Outside Lands.","job_title":"Audio Engineer","company":"Sonoma Sound","school":"Stanford","city":"San Francisco","latitude":37.7689,"longitude":-122.4292,"height_cm":183,"zodiac":"Scorpio","drinking":"On special occasions","smoking":"Non-smoker","workout":"Everyday","looking_for":"Long-term, open to short","anthem_title":"Less I Know The Better","anthem_artist":"Tame Impala","anthem_cover_url":"https://images.unsplash.com/photo-1511379938547-c1f69419868d?w=900&h=1200&fit=crop&q=85","interests":["Live Music","Vinyl Records","Running","Street Food","Coffee","Hiking"],"prompts":[{"question":"We''ll get along if","answer":"You treat concert earplugs seriously and still want late-night dumplings after the encore."},{"question":"Currently obsessed with","answer":"Restoring a 1978 Technics turntable and perfecting crispy chili oil from scratch."}],"verified":true,"explore_tags":["music-lovers","foodies","fitness","night-owls"],"photos":["https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=900&h=1200&fit=crop&crop=faces&q=85","https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?w=900&h=1200&fit=crop&q=85","https://images.unsplash.com/photo-1551632811-561732d1e306?w=900&h=1200&fit=crop&q=85"],"minutes_ago":9,"pre_liked":"superlike"},{"id":"10000000-0000-4000-8000-000000000004","email":"elena.morales@seed.tinderclone.app","is_demo":false,"display_name":"Elena Morales","birth_date":"1998-05-18","gender":"Woman","interested_in":"everyone","bio":"Pediatric resident running on iced oat lattes and pure optimism. Looking for someone who laughs at bad puns and dances in the kitchen.","job_title":"Resident Physician","company":"UCSF Medical Center","school":"UCLA","city":"San Francisco","latitude":37.7631,"longitude":-122.4586,"height_cm":165,"zodiac":"Taurus","drinking":"Socially on weekends","smoking":"Non-smoker","workout":"Sometimes","looking_for":"Long-term partner","anthem_title":"Golden Hour","anthem_artist":"Kacey Musgraves","anthem_cover_url":"https://images.unsplash.com/photo-1461784121038-f088ca1e7714?w=900&h=1200&fit=crop&q=85","interests":["Coffee","Cooking","Yoga","Dogs","Travel","Stand-up Comedy"],"prompts":[{"question":"My most controversial food opinion is","answer":"Pineapple belongs on pizza when paired with jalapeños. I will not be taking questions."},{"question":"I''ll fall for you if","answer":"You send voice notes instead of novels and say hi to every dog we pass."}],"verified":true,"explore_tags":["serious-daters","coffee-date","foodies"],"photos":["https://images.unsplash.com/photo-1517841905240-472988babdf9?w=900&h=1200&fit=crop&crop=faces&q=85","https://images.unsplash.com/photo-1517849845537-4d257902454a?w=900&h=1200&fit=crop&q=85","https://images.unsplash.com/photo-1504674900247-0877df9cc836?w=900&h=1200&fit=crop&q=85"],"minutes_ago":14,"pre_liked":"like"},{"id":"10000000-0000-4000-8000-000000000005","email":"noah.bennett@seed.tinderclone.app","is_demo":false,"display_name":"Noah Bennett","birth_date":"1996-09-29","gender":"Man","interested_in":"everyone","bio":"Climate tech founder by day, amateur sourdough baker by weekend. Big fan of spontaneous Pacific Coast Highway drives.","job_title":"Founder","company":"Canopy Grid","school":"MIT","city":"Sausalito","latitude":37.8591,"longitude":-122.4853,"height_cm":186,"zodiac":"Libra","drinking":"Socially on weekends","smoking":"Non-smoker","workout":"Often","looking_for":"Long-term partner","anthem_title":"Alaska","anthem_artist":"Maggie Rogers","anthem_cover_url":"https://images.unsplash.com/photo-1510915361894-db8b60106cb1?w=900&h=1200&fit=crop&q=85","interests":["Hiking","Road Trips","Surfing","Cooking","Podcasts","Travel"],"prompts":[{"question":"The best trip I ever took was","answer":"Three weeks driving through Patagonia with a rented camera and terrible Spanish."},{"question":"I''m overly competitive about","answer":"Mario Kart, pub trivia, and parallel parking on a steep hill."}],"verified":true,"explore_tags":["travelers","fitness","serious-daters"],"photos":["https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?w=900&h=1200&fit=crop&crop=faces&q=85","https://images.unsplash.com/photo-1502680390469-be75c86b636f?w=900&h=1200&fit=crop&q=85","https://images.unsplash.com/photo-1469854523086-cc02fe5d8800?w=900&h=1200&fit=crop&q=85"],"minutes_ago":22,"pre_liked":"like"},{"id":"10000000-0000-4000-8000-000000000006","email":"priya.nair@seed.tinderclone.app","is_demo":false,"display_name":"Priya Nair","birth_date":"2000-02-11","gender":"Woman","interested_in":"everyone","bio":"Brand strategist & ceramicist making slightly lopsided mugs. Looking for a museum partner who actually reads the tiny plaques.","job_title":"Brand Strategist","company":"Figma","school":"Brown University","city":"Oakland","latitude":37.8044,"longitude":-122.2712,"height_cm":162,"zodiac":"Aquarius","drinking":"Socially on weekends","smoking":"Non-smoker","workout":"Often","looking_for":"Long-term, open to short","anthem_title":"Heat Waves","anthem_artist":"Glass Animals","anthem_cover_url":"https://images.unsplash.com/photo-1508700115892-45ecd05ae2ad?w=900&h=1200&fit=crop&q=85","interests":["Design","Art Galleries","Thrifting","Coffee","Pilates","Indie Film"],"prompts":[{"question":"Don''t hate me if I","answer":"Turn our coffee walk into a two-hour detour through a vintage bookstore."},{"question":"You should leave a comment if","answer":"You''ve got a playlist for rainy Sundays or a favorite gallery in the city."}],"verified":true,"explore_tags":["creative-minds","coffee-date","night-owls"],"photos":["https://images.unsplash.com/photo-1524504388940-b1c1722653e1?w=900&h=1200&fit=crop&crop=faces&q=85","https://images.unsplash.com/photo-1513364776144-60967b0f800f?w=900&h=1200&fit=crop&q=85","https://images.unsplash.com/photo-1497935586351-b67a49e012bf?w=900&h=1200&fit=crop&q=85"],"minutes_ago":18,"pre_liked":"like"},{"id":"10000000-0000-4000-8000-000000000007","email":"zoe.takahashi@seed.tinderclone.app","is_demo":false,"display_name":"Zoe Takahashi","birth_date":"1998-12-08","gender":"Woman","interested_in":"everyone","bio":"Bouldering addict, late-night izakaya hunter, and proud plant parent (19 alive, 2 under negotiation).","job_title":"Software Engineer","company":"Stripe","school":"University of Washington","city":"San Francisco","latitude":37.7577,"longitude":-122.4376,"height_cm":164,"zodiac":"Sagittarius","drinking":"On special occasions","smoking":"Non-smoker","workout":"Everyday","looking_for":"Short-term, open to long","anthem_title":"Midnight City","anthem_artist":"M83","anthem_cover_url":"https://images.unsplash.com/photo-1459749411175-04bf5292ceea?w=900&h=1200&fit=crop&q=85","interests":["Climbing","Street Food","Travel","Board Games","Live Music","Specialty Tea"],"prompts":[{"question":"A perfect Sunday looks like","answer":"Crushing a V5 problem, finding spicy tonkotsu, and catching a midnight screening at the Roxie."},{"question":"I''m overly competitive about","answer":"Catan, trivia nights, and guessing the plot twist before minute 30."}],"verified":false,"explore_tags":["fitness","foodies","night-owls","travelers"],"photos":["https://images.unsplash.com/photo-1529626455594-4ff0802cfb7e?w=900&h=1200&fit=crop&crop=faces&q=85","https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=900&h=1200&fit=crop&q=85","https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?w=900&h=1200&fit=crop&q=85"],"minutes_ago":27,"pre_liked":"like"},{"id":"10000000-0000-4000-8000-000000000008","email":"sofia.alvarez@seed.tinderclone.app","is_demo":false,"display_name":"Sofia Alvarez","birth_date":"1998-04-12","gender":"Woman","interested_in":"everyone","bio":"Art director & mezcal enthusiast. Splitting my time between gallery openings, Mission tacos, and planning a trip to Oaxaca.","job_title":"Art Director","company":"Koto Studio","school":"Parsons","city":"San Francisco","latitude":37.7599,"longitude":-122.4148,"height_cm":169,"zodiac":"Aries","drinking":"Socially on weekends","smoking":"Non-smoker","workout":"Often","looking_for":"Long-term, open to short","anthem_title":"Breathe Deeper","anthem_artist":"Tame Impala","anthem_cover_url":"https://images.unsplash.com/photo-1514525253161-7a46d19cd819?w=900&h=1200&fit=crop&q=85","interests":["Design","Art Galleries","Street Food","Travel","Coffee","Natural Wine"],"prompts":[{"question":"The quickest way to my heart is","answer":"Good banter, strong espresso, and recommending a movie I''ve somehow never seen."},{"question":"The best trip I ever took was","answer":"A week in Lisbon eating pastel de nata twice a day and sketching tile walls."}],"verified":true,"explore_tags":["creative-minds","foodies","travelers","coffee-date"],"photos":["https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=900&h=1200&fit=crop&crop=faces&q=85","https://images.unsplash.com/photo-1488646953014-85cb44e25828?w=900&h=1200&fit=crop&q=85","https://images.unsplash.com/photo-1555396273-367ea4eb4db5?w=900&h=1200&fit=crop&q=85"],"minutes_ago":3,"pre_liked":null},{"id":"10000000-0000-4000-8000-000000000009","email":"marcus.cole@seed.tinderclone.app","is_demo":false,"display_name":"Marcus Cole","birth_date":"1996-08-25","gender":"Man","interested_in":"everyone","bio":"Architectural lighting designer and vinyl nerd. I know every hidden jazz bar in the city and make a mean spicy margarita.","job_title":"Lighting Designer","company":"Atelier Lumen","school":"Cal Poly","city":"San Francisco","latitude":37.7793,"longitude":-122.4193,"height_cm":185,"zodiac":"Virgo","drinking":"Socially on weekends","smoking":"Non-smoker","workout":"Often","looking_for":"Long-term partner","anthem_title":"Redbone","anthem_artist":"Childish Gambino","anthem_cover_url":"https://images.unsplash.com/photo-1533174072545-7a4b6ad7a6c3?w=900&h=1200&fit=crop&q=85","interests":["Vinyl Records","Live Music","Architecture","Cooking","Hiking","Photography"],"prompts":[{"question":"We''ll get along if","answer":"You appreciate a great dim-lit cocktail bar and stay out way past your bedtime for live brass."}],"verified":true,"explore_tags":["music-lovers","night-owls","creative-minds"],"photos":["https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?w=900&h=1200&fit=crop&crop=faces&q=85","https://images.unsplash.com/photo-1514933651103-005eec06c04b?w=900&h=1200&fit=crop&q=85","https://images.unsplash.com/photo-1508739773434-c26b3d09e071?w=900&h=1200&fit=crop&q=85"],"minutes_ago":6,"pre_liked":null},{"id":"10000000-0000-4000-8000-000000000010","email":"hannah.lindqvist@seed.tinderclone.app","is_demo":false,"display_name":"Hannah Lindqvist","birth_date":"1999-10-04","gender":"Woman","interested_in":"everyone","bio":"Marine biologist studying kelp forests along the coast. Give me cold ocean water, warm cinnamon rolls, and a golden retriever.","job_title":"Marine Biologist","company":"Monterey Bay Lab","school":"UC Santa Cruz","city":"Marin","latitude":37.906,"longitude":-122.545,"height_cm":173,"zodiac":"Libra","drinking":"On special occasions","smoking":"Non-smoker","workout":"Everyday","looking_for":"Long-term partner","anthem_title":"Holocene","anthem_artist":"Bon Iver","anthem_cover_url":"https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=900&h=1200&fit=crop&q=85","interests":["Surfing","Hiking","Dogs","Travel","Coffee","Reading"],"prompts":[{"question":"A perfect Sunday looks like","answer":"Early tide-pool walk, post-surf burrito, and reading on the porch until sunset."}],"verified":true,"explore_tags":["fitness","travelers","serious-daters","coffee-date"],"photos":["https://images.unsplash.com/photo-1531746020798-e6953c6e8e04?w=900&h=1200&fit=crop&crop=faces&q=85","https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=900&h=1200&fit=crop&q=85","https://images.unsplash.com/photo-1543466835-00a7907e9de1?w=900&h=1200&fit=crop&q=85"],"minutes_ago":15,"pre_liked":null},{"id":"10000000-0000-4000-8000-000000000011","email":"devon.brooks@seed.tinderclone.app","is_demo":false,"display_name":"Devon Brooks","birth_date":"1997-01-19","gender":"Non-binary","interested_in":"everyone","bio":"Indie game producer, thrift-store detective, and karaoke closer. Always down for ramen at midnight or a Sunday flea market.","job_title":"Game Producer","company":"Mothlight Games","school":"USC","city":"Berkeley","latitude":37.8715,"longitude":-122.273,"height_cm":175,"zodiac":"Capricorn","drinking":"Socially on weekends","smoking":"Non-smoker","workout":"Sometimes","looking_for":"New friends","anthem_title":"Supercut","anthem_artist":"Lorde","anthem_cover_url":"https://images.unsplash.com/photo-1507608616759-54f48f0af0ee?w=900&h=1200&fit=crop&q=85","interests":["Karaoke","Thrifting","Board Games","Indie Film","Street Food","Cats"],"prompts":[{"question":"Don''t hate me if I","answer":"Force you to sing a 2000s duet at 1 AM and judge restaurants solely on their chili crisp."}],"verified":true,"explore_tags":["night-owls","music-lovers","creative-minds","foodies"],"photos":["https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?w=900&h=1200&fit=crop&crop=faces&q=85","https://images.unsplash.com/photo-1483985988355-763728e1935b?w=900&h=1200&fit=crop&q=85","https://images.unsplash.com/photo-1514888286974-6c03e2ca1dba?w=900&h=1200&fit=crop&q=85"],"minutes_ago":11,"pre_liked":null},{"id":"10000000-0000-4000-8000-000000000012","email":"claire.dubois@seed.tinderclone.app","is_demo":false,"display_name":"Claire Dubois","birth_date":"1999-06-15","gender":"Woman","interested_in":"everyone","bio":"Pastry chef turned cookbook editor. Let me make you croissants after our third date and steal your hoodies after the fourth.","job_title":"Cookbook Editor","company":"Ten Speed Press","school":"CIA Greystone","city":"Oakland","latitude":37.8199,"longitude":-122.2569,"height_cm":166,"zodiac":"Gemini","drinking":"Socially on weekends","smoking":"Non-smoker","workout":"Sometimes","looking_for":"Long-term partner","anthem_title":"La Vie En Rose","anthem_artist":"Édith Piaf","anthem_cover_url":"https://images.unsplash.com/photo-1502602898657-3e91760cbb34?w=900&h=1200&fit=crop&q=85","interests":["Cooking","Coffee","Natural Wine","Reading","Travel","Street Food"],"prompts":[{"question":"The quickest way to my heart is","answer":"Ordering extra fries for the table and actually splitting the last bite."}],"verified":true,"explore_tags":["foodies","coffee-date","serious-daters"],"photos":["https://images.unsplash.com/photo-1488426862026-3ee34a7d66df?w=900&h=1200&fit=crop&crop=faces&q=85","https://images.unsplash.com/photo-1504754524776-8f4f37790ca0?w=900&h=1200&fit=crop&q=85","https://images.unsplash.com/photo-1499856871958-5b9627545d1a?w=900&h=1200&fit=crop&q=85"],"minutes_ago":35,"pre_liked":null},{"id":"10000000-0000-4000-8000-000000000013","email":"ethan.wright@seed.tinderclone.app","is_demo":false,"display_name":"Ethan Wright","birth_date":"1995-03-30","gender":"Man","interested_in":"everyone","bio":"Industrial designer building espresso gear. Weekend cyclist, weekday terrible joke teller. Dog dad to a chaotic corgi named Miso.","job_title":"Industrial Designer","company":"Fellow Products","school":"ArtCenter","city":"San Francisco","latitude":37.7694,"longitude":-122.4862,"height_cm":181,"zodiac":"Aries","drinking":"Socially on weekends","smoking":"Non-smoker","workout":"Often","looking_for":"Long-term, open to short","anthem_title":"Daylight","anthem_artist":"David Kushner","anthem_cover_url":"https://images.unsplash.com/photo-1476514525535-07fb3b4ae5f1?w=900&h=1200&fit=crop&q=85","interests":["Coffee","Design","Dogs","Hiking","Architecture","Road Trips"],"prompts":[{"question":"My green flag is","answer":"My dog will absolutely vouch for me and I always carry spare phone chargers."}],"verified":true,"explore_tags":["coffee-date","creative-minds","fitness"],"photos":["https://images.unsplash.com/photo-1501196354995-cbb51c65aaea?w=900&h=1200&fit=crop&crop=faces&q=85","https://images.unsplash.com/photo-1511920170033-f8396924c348?w=900&h=1200&fit=crop&q=85","https://images.unsplash.com/photo-1587300003388-59208cc962cb?w=900&h=1200&fit=crop&q=85"],"minutes_ago":41,"pre_liked":null},{"id":"10000000-0000-4000-8000-000000000014","email":"amara.osei@seed.tinderclone.app","is_demo":false,"display_name":"Amara Osei","birth_date":"1997-11-27","gender":"Woman","interested_in":"everyone","bio":"Documentary filmmaker & vinyl collector. Tell me the strangest true story you know and where to find the best live DJ set tonight.","job_title":"Filmmaker","company":"Independent","school":"NYU Tisch","city":"San Francisco","latitude":37.7726,"longitude":-122.4313,"height_cm":171,"zodiac":"Sagittarius","drinking":"Socially on weekends","smoking":"Social smoker","workout":"Often","looking_for":"Still figuring it out","anthem_title":"Free Mind","anthem_artist":"Tems","anthem_cover_url":"https://images.unsplash.com/photo-1499678329028-101435549a4e?w=900&h=1200&fit=crop&q=85","interests":["Indie Film","Vinyl Records","Live Music","Travel","Photography","Art Galleries"],"prompts":[{"question":"You should leave a comment if","answer":"You have a movie recommendation that changed how you see the world."}],"verified":true,"explore_tags":["creative-minds","music-lovers","night-owls","travelers"],"photos":["https://images.unsplash.com/photo-1531123897727-8f129e1688ce?w=900&h=1200&fit=crop&crop=faces&q=85","https://images.unsplash.com/photo-1492691527719-9d1e07e534b4?w=900&h=1200&fit=crop&q=85","https://images.unsplash.com/photo-1526772662000-3f88f10405ff?w=900&h=1200&fit=crop&q=85"],"minutes_ago":52,"pre_liked":null},{"id":"10000000-0000-4000-8000-000000000015","email":"julian.santos@seed.tinderclone.app","is_demo":false,"display_name":"Julian Santos","birth_date":"1998-08-09","gender":"Man","interested_in":"everyone","bio":"Tennis coach & PT student. Early mornings on the court, lazy afternoons with iced matcha, and zero chill during trivia night.","job_title":"Physical Therapist","company":"Bay Club","school":"UCSF","city":"Daly City","latitude":37.6879,"longitude":-122.4702,"height_cm":184,"zodiac":"Leo","drinking":"Not for me","smoking":"Non-smoker","workout":"Everyday","looking_for":"Long-term partner","anthem_title":"As It Was","anthem_artist":"Harry Styles","anthem_cover_url":"https://images.unsplash.com/photo-1504150558240-0b4fd8946624?w=900&h=1200&fit=crop&q=85","interests":["Tennis","Running","Trivia Nights","Specialty Tea","Travel","Cooking"],"prompts":[{"question":"I''m overly competitive about","answer":"Mixed doubles tennis and picking the exact right avocado at Trader Joe''s."}],"verified":false,"explore_tags":["fitness","serious-daters","foodies"],"photos":["https://images.unsplash.com/photo-1492562080023-ab3db95bfbce?w=900&h=1200&fit=crop&crop=faces&q=85","https://images.unsplash.com/photo-1476480862126-209bfaa8edc8?w=900&h=1200&fit=crop&q=85","https://images.unsplash.com/photo-1534438327276-14e5300c3a48?w=900&h=1200&fit=crop&q=85"],"minutes_ago":64,"pre_liked":null},{"id":"10000000-0000-4000-8000-000000000016","email":"nina.patel@seed.tinderclone.app","is_demo":false,"display_name":"Nina Patel","birth_date":"2001-01-24","gender":"Woman","interested_in":"everyone","bio":"UX researcher who loves asking too many questions, sunset yoga at Crissy Field, and impulsive weekend flights.","job_title":"UX Researcher","company":"Airbnb","school":"Northwestern","city":"San Francisco","latitude":37.7989,"longitude":-122.4662,"height_cm":163,"zodiac":"Aquarius","drinking":"Socially on weekends","smoking":"Non-smoker","workout":"Often","looking_for":"Long-term, open to short","anthem_title":"Cruel Summer","anthem_artist":"Taylor Swift","anthem_cover_url":"https://images.unsplash.com/photo-1516483638261-f4dbaf036963?w=900&h=1200&fit=crop&q=85","interests":["Yoga","Travel","Podcasts","Coffee","Design","Stand-up Comedy"],"prompts":[{"question":"The best trip I ever took was","answer":"Two weeks in Kyoto eating convenience-store egg sandwiches and hiking bamboo trails."}],"verified":true,"explore_tags":["travelers","coffee-date","fitness"],"photos":["https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=900&h=1200&fit=crop&crop=faces&q=85","https://images.unsplash.com/photo-1506126613408-eca07ce68773?w=900&h=1200&fit=crop&q=85","https://images.unsplash.com/photo-1493976040374-85c8e12f0c0e?w=900&h=1200&fit=crop&q=85"],"minutes_ago":73,"pre_liked":null},{"id":"10000000-0000-4000-8000-000000000017","email":"omar.hassan@seed.tinderclone.app","is_demo":false,"display_name":"Omar Hassan","birth_date":"1994-12-16","gender":"Man","interested_in":"everyone","bio":"Venture analyst, amateur chef, and hopeless romantic who still makes real dinner reservations. Bonus points if you speak another language.","job_title":"Principal","company":"Sequoia Arc","school":"Wharton","city":"San Francisco","latitude":37.7916,"longitude":-122.4044,"height_cm":182,"zodiac":"Sagittarius","drinking":"On special occasions","smoking":"Non-smoker","workout":"Often","looking_for":"Long-term partner","anthem_title":"Location","anthem_artist":"Khalid","anthem_cover_url":"https://images.unsplash.com/photo-1523906834658-6e24ef2386f9?w=900&h=1200&fit=crop&q=85","interests":["Cooking","Travel","Reading","Architecture","Live Music","Tennis"],"prompts":[{"question":"We''ll get along if","answer":"You''d rather take a two-hour dinner walk than stare at a phone."}],"verified":true,"explore_tags":["serious-daters","foodies","travelers"],"photos":["https://images.unsplash.com/photo-1504257432389-52343af06ae3?w=900&h=1200&fit=crop&crop=faces&q=85","https://images.unsplash.com/photo-1513407030348-c983a97b98d8?w=900&h=1200&fit=crop&q=85","https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?w=900&h=1200&fit=crop&q=85"],"minutes_ago":88,"pre_liked":null},{"id":"10000000-0000-4000-8000-000000000018","email":"sage.rivera@seed.tinderclone.app","is_demo":false,"display_name":"Sage Kim","birth_date":"2000-09-05","gender":"Non-binary","interested_in":"everyone","bio":"Botanical illustrator & community garden regular. Looking for slow mornings, weird indie films, and somebody to share headphones with.","job_title":"Illustrator","company":"Chronicle Books","school":"CCA","city":"Oakland","latitude":37.8272,"longitude":-122.2913,"height_cm":170,"zodiac":"Virgo","drinking":"Sober curious","smoking":"Non-smoker","workout":"Sometimes","looking_for":"Long-term, open to short","anthem_title":"Motion Sickness","anthem_artist":"Phoebe Bridgers","anthem_cover_url":"https://images.unsplash.com/photo-1441974231531-c6227db76b6e?w=900&h=1200&fit=crop&q=85","interests":["Art Galleries","Indie Film","Specialty Tea","Thrifting","Cats","Reading"],"prompts":[{"question":"A perfect Sunday looks like","answer":"Watering the garden, sketching in the sun, and baking cardamom buns."}],"verified":false,"explore_tags":["creative-minds","coffee-date","music-lovers"],"photos":["https://images.unsplash.com/photo-1519699047748-de8e457a634e?w=900&h=1200&fit=crop&crop=faces&q=85","https://images.unsplash.com/photo-1469474968028-56623f02e42e?w=900&h=1200&fit=crop&q=85","https://images.unsplash.com/photo-1533105079780-92b9be482077?w=900&h=1200&fit=crop&q=85"],"minutes_ago":95,"pre_liked":null},{"id":"10000000-0000-4000-8000-000000000019","email":"lucas.meyer@seed.tinderclone.app","is_demo":false,"display_name":"Lucas Meyer","birth_date":"1996-04-28","gender":"Man","interested_in":"everyone","bio":"Software architect & weekend paraglider. If I''m not fixing a bug I''m probably in Tahoe or testing a new taco truck.","job_title":"Staff Engineer","company":"Datadog","school":"ETH Zurich","city":"San Francisco","latitude":37.7852,"longitude":-122.4357,"height_cm":188,"zodiac":"Taurus","drinking":"Socially on weekends","smoking":"Non-smoker","workout":"Often","looking_for":"Short-term, open to long","anthem_title":"Intro","anthem_artist":"The xx","anthem_cover_url":"https://images.unsplash.com/photo-1504851149312-7a075b496cc7?w=900&h=1200&fit=crop&q=85","interests":["Hiking","Road Trips","Street Food","Climbing","Photography","Travel"],"prompts":[{"question":"Currently obsessed with","answer":"Backpacking Yosemite loops and finding the crispiest fish tacos on Highway 1."}],"verified":true,"explore_tags":["fitness","travelers","foodies"],"photos":["https://images.unsplash.com/photo-1480455624313-e29b44bbfde1?w=900&h=1200&fit=crop&crop=faces&q=85","https://images.unsplash.com/photo-1501785888041-af3ef285b470?w=900&h=1200&fit=crop&q=85","https://images.unsplash.com/photo-1501555088652-021faa106b9b?w=900&h=1200&fit=crop&q=85"],"minutes_ago":112,"pre_liked":null},{"id":"10000000-0000-4000-8000-000000000020","email":"isabella.rossi@seed.tinderclone.app","is_demo":false,"display_name":"Isabella Rossi","birth_date":"1998-02-17","gender":"Woman","interested_in":"everyone","bio":"Fashion buyer with an obsession for espresso martinis, coastal road trips, and golden hour rooftops. Take me somewhere with great acoustics.","job_title":"Fashion Buyer","company":"Everlane","school":"FIT","city":"San Francisco","latitude":37.788,"longitude":-122.4075,"height_cm":170,"zodiac":"Aquarius","drinking":"Socially on weekends","smoking":"Non-smoker","workout":"Often","looking_for":"Long-term, open to short","anthem_title":"Levitating","anthem_artist":"Dua Lipa","anthem_cover_url":"https://images.unsplash.com/photo-1519904981063-b0cf448d479e?w=900&h=1200&fit=crop&q=85","interests":["Travel","Live Music","Natural Wine","Pilates","Thrifting","Photography"],"prompts":[{"question":"I''ll fall for you if","answer":"You plan a surprise date and have an unbeatable taste in restaurants."}],"verified":true,"explore_tags":["night-owls","music-lovers","travelers","foodies"],"photos":["https://images.unsplash.com/photo-1508214751196-bcfd4ca60f91?w=900&h=1200&fit=crop&crop=faces&q=85","https://images.unsplash.com/photo-1484950763426-56b5bf172dbb?w=900&h=1200&fit=crop&q=85","https://images.unsplash.com/photo-1526392060635-9d6019884377?w=900&h=1200&fit=crop&q=85"],"minutes_ago":120,"pre_liked":null},{"id":"10000000-0000-4000-8000-000000000021","email":"teo.nakamura@seed.tinderclone.app","is_demo":false,"display_name":"Teo Nakamura","birth_date":"1997-06-02","gender":"Man","interested_in":"everyone","bio":"Creative coder, modular synth tinkerer, and night-market regular. Always looking for late-night pho or someone to trade playlists with.","job_title":"Creative Technologist","company":"Adobe","school":"CMU","city":"San Francisco","latitude":37.777,"longitude":-122.397,"height_cm":177,"zodiac":"Gemini","drinking":"Socially on weekends","smoking":"Non-smoker","workout":"Sometimes","looking_for":"Short-term, open to long","anthem_title":"Losing You","anthem_artist":"Solange","anthem_cover_url":"https://images.unsplash.com/photo-1517836357463-d25dfeac3438?w=900&h=1200&fit=crop&q=85","interests":["Live Music","Design","Street Food","Vinyl Records","Indie Film","Coffee"],"prompts":[{"question":"My green flag is","answer":"I''ll build you a custom playlist in 20 minutes flat."}],"verified":false,"explore_tags":["music-lovers","night-owls","creative-minds"],"photos":["https://images.unsplash.com/photo-1530268729831-4b0b9e170218?w=900&h=1200&fit=crop&crop=faces&q=85","https://images.unsplash.com/photo-1530281700549-e82e7bf110d6?w=900&h=1200&fit=crop&q=85","https://images.unsplash.com/photo-1518717758536-85ae29035b6d?w=900&h=1200&fit=crop&q=85"],"minutes_ago":140,"pre_liked":null},{"id":"10000000-0000-4000-8000-000000000022","email":"camille.laurent@seed.tinderclone.app","is_demo":false,"display_name":"Camille Laurent","birth_date":"1996-10-19","gender":"Woman","interested_in":"everyone","bio":"Biotech strategist by day, stand-up comedy regular by night. Fluent in sarcasm, French, and ordering too many appetizers.","job_title":"Strategy Lead","company":"Genentech","school":"Columbia","city":"San Francisco","latitude":37.7652,"longitude":-122.4055,"height_cm":167,"zodiac":"Libra","drinking":"Socially on weekends","smoking":"Non-smoker","workout":"Often","looking_for":"Long-term partner","anthem_title":"Dreams","anthem_artist":"Fleetwood Mac","anthem_cover_url":"https://images.unsplash.com/photo-1548199973-03cce0bbc87b?w=900&h=1200&fit=crop&q=85","interests":["Stand-up Comedy","Natural Wine","Running","Travel","Reading","Trivia Nights"],"prompts":[{"question":"Two truths and a lie","answer":"I''ve done an open mic in Paris, I own zero black shirts, I ran Bay to Breakers in a lobster suit."}],"verified":true,"explore_tags":["serious-daters","night-owls","foodies"],"photos":["https://images.unsplash.com/photo-1438761681033-6461ffad8d80?w=900&h=1200&fit=crop&crop=faces&q=85","https://images.unsplash.com/photo-1502823403499-6ccfcf4fb453?w=900&h=1200&fit=crop&q=85","https://images.unsplash.com/photo-1487412720507-e7ab37603c6f?w=900&h=1200&fit=crop&q=85"],"minutes_ago":155,"pre_liked":null},{"id":"10000000-0000-4000-8000-000000000023","email":"mateo.silva@seed.tinderclone.app","is_demo":false,"display_name":"Mateo Silva","birth_date":"1999-05-07","gender":"Man","interested_in":"everyone","bio":"Roaster & green-coffee buyer who spends half the year chasing harvests in Colombia and the other half chasing swells in Pacifica.","job_title":"Coffee Roaster","company":"Sightglass","school":"San Francisco State","city":"Pacifica","latitude":37.6138,"longitude":-122.4869,"height_cm":179,"zodiac":"Taurus","drinking":"On special occasions","smoking":"Non-smoker","workout":"Often","looking_for":"Long-term, open to short","anthem_title":"Sunset Lover","anthem_artist":"Petit Biscuit","anthem_cover_url":"https://images.unsplash.com/photo-1524250502761-1ac6f2e30d43?w=900&h=1200&fit=crop&q=85","interests":["Coffee","Surfing","Travel","Road Trips","Cooking","Dogs"],"prompts":[{"question":"The quickest way to my heart is","answer":"Dawn patrol surf followed by a cortado and a warm almond croissant."}],"verified":true,"explore_tags":["coffee-date","travelers","fitness"],"photos":["https://images.unsplash.com/photo-1522075469751-3a6694fb2f61?w=900&h=1200&fit=crop&crop=faces&q=85","https://images.unsplash.com/photo-1514315384763-ba401779410f?w=900&h=1200&fit=crop&q=85","https://images.unsplash.com/photo-1509967419530-da38b4704bc6?w=900&h=1200&fit=crop&q=85"],"minutes_ago":180,"pre_liked":null},{"id":"10000000-0000-4000-8000-000000000024","email":"aria.patel@seed.tinderclone.app","is_demo":false,"display_name":"Aria Patel","birth_date":"2001-03-19","gender":"Woman","interested_in":"everyone","bio":"Ballet instructor & indie bookstore regular. I''ll trade you a good coffee recommendation for your favorite rainy-day novel.","job_title":"Ballet Instructor","company":"SF Dance Loft","school":"Juilliard","city":"San Francisco","latitude":37.7712,"longitude":-122.4418,"height_cm":166,"zodiac":"Pisces","drinking":"On special occasions","smoking":"Non-smoker","workout":"Everyday","looking_for":"Long-term partner","anthem_title":"Clair de Lune","anthem_artist":"Claude Debussy","anthem_cover_url":"https://images.unsplash.com/photo-1513475382585-d06e58bcb0e0?w=900&h=1200&fit=crop&q=85","interests":["Reading","Pilates","Coffee","Art Galleries","Specialty Tea","Travel"],"prompts":[{"question":"The quickest way to my heart is","answer":"An aisle seat to a matinee, a warm matcha latte, and remembering small details."}],"verified":true,"explore_tags":["serious-daters","fitness","coffee-date"],"photos":["https://images.unsplash.com/photo-1521119989659-a83eee488004?w=900&h=1200&fit=crop&crop=faces&q=85","https://images.unsplash.com/photo-1518611012118-696072aa579a?w=900&h=1200&fit=crop&q=85","https://images.unsplash.com/photo-1507842217343-583bb7270b66?w=900&h=1200&fit=crop&q=85"],"minutes_ago":7,"pre_liked":"superlike"},{"id":"10000000-0000-4000-8000-000000000025","email":"rafael.cruz@seed.tinderclone.app","is_demo":false,"display_name":"Rafael Cruz","birth_date":"1997-08-14","gender":"Man","interested_in":"everyone","bio":"Sous chef obsessed with handmade tortillas, late-night salsa socials, and natural orange wine. Tell me your death-row meal.","job_title":"Sous Chef","company":"Comal","school":"Cal State East Bay","city":"Oakland","latitude":37.8065,"longitude":-122.268,"height_cm":181,"zodiac":"Leo","drinking":"Socially on weekends","smoking":"Non-smoker","workout":"Often","looking_for":"Long-term, open to short","anthem_title":"Tití Me Preguntó","anthem_artist":"Bad Bunny","anthem_cover_url":"https://images.unsplash.com/photo-1519167758481-83f550bb49b3?w=900&h=1200&fit=crop&q=85","interests":["Cooking","Street Food","Natural Wine","Live Music","Travel","Road Trips"],"prompts":[{"question":"My most controversial food opinion is","answer":"Crispy rice is always better than the dish sitting on top of it."}],"verified":true,"explore_tags":["foodies","night-owls","music-lovers"],"photos":["https://images.unsplash.com/photo-1463453091185-61582044d556?w=900&h=1200&fit=crop&crop=faces&q=85","https://images.unsplash.com/photo-1498837167922-ddd27525d352?w=900&h=1200&fit=crop&q=85","https://images.unsplash.com/photo-1510812431401-41d2bd2722f3?w=900&h=1200&fit=crop&q=85"],"minutes_ago":16,"pre_liked":"like"},{"id":"10000000-0000-4000-8000-000000000026","email":"chloe.mercer@seed.tinderclone.app","is_demo":false,"display_name":"Chloe Mercer","birth_date":"2003-04-02","gender":"Woman","interested_in":"everyone","bio":"Environmental engineer shooting 35mm film everywhere I go. Looking for someone to chase fog lines over Marin Headlands.","job_title":"Environmental Engineer","company":"Ramboll","school":"UC Berkeley","city":"Berkeley","latitude":37.8688,"longitude":-122.263,"height_cm":169,"zodiac":"Aries","drinking":"Socially on weekends","smoking":"Non-smoker","workout":"Often","looking_for":"Short-term, open to long","anthem_title":"Riptide","anthem_artist":"Vance Joy","anthem_cover_url":"https://images.unsplash.com/photo-1481627834876-b7833e8f5570?w=900&h=1200&fit=crop&q=85","interests":["Photography","Hiking","Travel","Thrifting","Coffee","Indie Film"],"prompts":[{"question":"You should leave a comment if","answer":"You still develop film or know a secret overlook before sunset."}],"verified":true,"explore_tags":["creative-minds","travelers","fitness"],"photos":["https://images.unsplash.com/photo-1499952127939-9bbf5af6c51c?w=900&h=1200&fit=crop&crop=faces&q=85","https://images.unsplash.com/photo-1495616811223-4d98c6e9c869?w=900&h=1200&fit=crop&q=85","https://images.unsplash.com/photo-1519681393784-d120267933ba?w=900&h=1200&fit=crop&q=85"],"minutes_ago":24,"pre_liked":"like"},{"id":"10000000-0000-4000-8000-000000000027","email":"jules.fontaine@seed.tinderclone.app","is_demo":false,"display_name":"Jules Fontaine","birth_date":"1999-09-11","gender":"Non-binary","interested_in":"everyone","bio":"Ceramicist running a tiny tea bar in the Sunset. Always making room on the kiln shelf for someone with good playlists.","job_title":"Founder & Ceramicist","company":"Kiln & Leaf","school":"SFAI","city":"San Francisco","latitude":37.7595,"longitude":-122.495,"height_cm":174,"zodiac":"Virgo","drinking":"Sober curious","smoking":"Non-smoker","workout":"Sometimes","looking_for":"Long-term, open to short","anthem_title":"Sunflower","anthem_artist":"Rex Orange County","anthem_cover_url":"https://images.unsplash.com/photo-1536924940846-227afb31e2a5?w=900&h=1200&fit=crop&q=85","interests":["Specialty Tea","Art Galleries","Design","Coffee","Vinyl Records","Street Food"],"prompts":[{"question":"A perfect Sunday looks like","answer":"Throwing bowls in the morning, oolong flights in the afternoon, dim sum after."}],"verified":true,"explore_tags":["creative-minds","coffee-date","foodies"],"photos":["https://images.unsplash.com/photo-1496440737103-cd596325d314?w=900&h=1200&fit=crop&crop=faces&q=85","https://images.unsplash.com/photo-1460661419201-fd4cecdf8a8b?w=900&h=1200&fit=crop&q=85","https://images.unsplash.com/photo-1514432324607-a09d9b4aefdd?w=900&h=1200&fit=crop&q=85"],"minutes_ago":31,"pre_liked":"like"},{"id":"10000000-0000-4000-8000-000000000028","email":"nadia.almansoor@seed.tinderclone.app","is_demo":false,"display_name":"Nadia Al-Mansoor","birth_date":"1998-06-21","gender":"Woman","interested_in":"everyone","bio":"Product manager training for Berlin Marathon, fueled by pistachio croissants and overly competitive board game nights.","job_title":"Product Manager","company":"Notion","school":"Carnegie Mellon","city":"San Francisco","latitude":37.7815,"longitude":-122.4112,"height_cm":167,"zodiac":"Gemini","drinking":"On special occasions","smoking":"Non-smoker","workout":"Everyday","looking_for":"Long-term partner","anthem_title":"Blinding Lights","anthem_artist":"The Weeknd","anthem_cover_url":"https://images.unsplash.com/photo-1490645935967-10de6ba17061?w=900&h=1200&fit=crop&q=85","interests":["Running","Board Games","Travel","Coffee","Podcasts","Cooking"],"prompts":[{"question":"I''m overly competitive about","answer":"Split times on Embarcadero and naming every European capital in 60 seconds."}],"verified":true,"explore_tags":["fitness","serious-daters","travelers","coffee-date"],"photos":["https://images.unsplash.com/photo-1504439904031-93ded9f93e4e?w=900&h=1200&fit=crop&crop=faces&q=85","https://images.unsplash.com/photo-1517649763962-0c623066013b?w=900&h=1200&fit=crop&q=85","https://images.unsplash.com/photo-1512621776951-a57141f2eefd?w=900&h=1200&fit=crop&q=85"],"minutes_ago":5,"pre_liked":null},{"id":"10000000-0000-4000-8000-000000000029","email":"kai.watanabe@seed.tinderclone.app","is_demo":false,"display_name":"Kai Watanabe","birth_date":"2000-01-30","gender":"Man","interested_in":"everyone","bio":"Surf instructor by sunrise, jazz guitarist by sunset. Looking for spontaneous taco runs and somebody who sings off-key in the car.","job_title":"Surf Coach","company":"Headlands Surf Co.","school":"UC Santa Barbara","city":"Sausalito","latitude":37.8562,"longitude":-122.481,"height_cm":180,"zodiac":"Aquarius","drinking":"Socially on weekends","smoking":"Non-smoker","workout":"Everyday","looking_for":"Long-term, open to short","anthem_title":"Best Part","anthem_artist":"Daniel Caesar","anthem_cover_url":"https://images.unsplash.com/photo-1470229722913-7c0e2dbbafd3?w=900&h=1200&fit=crop&q=85","interests":["Surfing","Live Music","Coffee","Road Trips","Vinyl Records","Street Food"],"prompts":[{"question":"We''ll get along if","answer":"You never say no to an iced coffee detour after the beach."}],"verified":true,"explore_tags":["music-lovers","fitness","coffee-date","travelers"],"photos":["https://images.unsplash.com/photo-1506277886164-e25aa3f4ef7f?w=900&h=1200&fit=crop&crop=faces&q=85","https://images.unsplash.com/photo-1500375592092-40eb2168fd21?w=900&h=1200&fit=crop&q=85","https://images.unsplash.com/photo-1501386761578-eac5c94b800a?w=900&h=1200&fit=crop&q=85"],"minutes_ago":8,"pre_liked":null},{"id":"10000000-0000-4000-8000-000000000030","email":"tessa.gallagher@seed.tinderclone.app","is_demo":false,"display_name":"Tessa Gallagher","birth_date":"1996-11-08","gender":"Woman","interested_in":"everyone","bio":"Pediatric OT trying to visit every national park before 35 (27 down!). Bring snacks and strong playlist energy.","job_title":"Occupational Therapist","company":"Stanford Health","school":"University of Michigan","city":"Palo Alto","latitude":37.4419,"longitude":-122.143,"height_cm":172,"zodiac":"Scorpio","drinking":"Socially on weekends","smoking":"Non-smoker","workout":"Often","looking_for":"Long-term partner","anthem_title":"Stick Season","anthem_artist":"Noah Kahan","anthem_cover_url":"https://images.unsplash.com/photo-1516979187457-637abb4f9353?w=900&h=1200&fit=crop&q=85","interests":["Hiking","Climbing","Travel","Dogs","Reading","Road Trips"],"prompts":[{"question":"The best trip I ever took was","answer":"Five days backpacking Zion and Bryce with zero cell service and unforgettable sunrises."}],"verified":true,"explore_tags":["travelers","serious-daters","fitness"],"photos":["https://images.unsplash.com/photo-1489424731084-a5d8b219a5bb?w=900&h=1200&fit=crop&crop=faces&q=85","https://images.unsplash.com/photo-1454496522488-7a8e488e8606?w=900&h=1200&fit=crop&q=85","https://images.unsplash.com/photo-1522163182402-834f871fd851?w=900&h=1200&fit=crop&q=85"],"minutes_ago":13,"pre_liked":null},{"id":"10000000-0000-4000-8000-000000000031","email":"diego.fernandez@seed.tinderclone.app","is_demo":false,"display_name":"Diego Fernandez","birth_date":"1994-05-23","gender":"Man","interested_in":"everyone","bio":"Architect restoring a 1974 cafe racer in my garage. Equal parts skyline nerd, mezcal collector, and weekend hiker.","job_title":"Senior Architect","company":"Gensler","school":"UT Austin","city":"San Jose","latitude":37.3382,"longitude":-121.8863,"height_cm":184,"zodiac":"Gemini","drinking":"Socially on weekends","smoking":"Non-smoker","workout":"Often","looking_for":"Long-term partner","anthem_title":"Do I Wanna Know?","anthem_artist":"Arctic Monkeys","anthem_cover_url":"https://images.unsplash.com/photo-1504609773096-104ff2c73ba4?w=900&h=1200&fit=crop&q=85","interests":["Architecture","Design","Road Trips","Travel","Natural Wine","Photography"],"prompts":[{"question":"My green flag is","answer":"I''ll sketch a dream floor plan on a cocktail napkin and still pick up the check."}],"verified":true,"explore_tags":["creative-minds","travelers","serious-daters"],"photos":["https://images.unsplash.com/photo-1504593811423-6dd665756598?w=900&h=1200&fit=crop&crop=faces&q=85","https://images.unsplash.com/photo-1449824913935-59a10b8d2000?w=900&h=1200&fit=crop&q=85","https://images.unsplash.com/photo-1477959858617-67f85cf4f1df?w=900&h=1200&fit=crop&q=85"],"minutes_ago":48,"pre_liked":null},{"id":"10000000-0000-4000-8000-000000000032","email":"keiko.sato@seed.tinderclone.app","is_demo":false,"display_name":"Keiko Sato","birth_date":"2002-07-04","gender":"Woman","interested_in":"everyone","bio":"Motion designer living off midnight ramen, arcade bars, and hyperpop. Looking for somebody to explore every hidden alley in Tokyo someday.","job_title":"Motion Designer","company":"Riot Games","school":"CalArts","city":"San Francisco","latitude":37.783,"longitude":-122.419,"height_cm":161,"zodiac":"Cancer","drinking":"Socially on weekends","smoking":"Non-smoker","workout":"Sometimes","looking_for":"Still figuring it out","anthem_title":"Pink Venom","anthem_artist":"BLACKPINK","anthem_cover_url":"https://images.unsplash.com/photo-1543466835-00a7907e9de1?w=900&h=1200&fit=crop&q=85","interests":["Design","Street Food","Karaoke","Indie Film","Thrifting","Travel"],"prompts":[{"question":"Don''t hate me if I","answer":"Spend 20 minutes picking the exact angle for our ramen photo before we eat."}],"verified":false,"explore_tags":["night-owls","creative-minds","foodies"],"photos":["https://images.unsplash.com/photo-1515372039744-b8f02a3ae446?w=900&h=1200&fit=crop&crop=faces&q=85","https://images.unsplash.com/photo-1528605248644-14dd04022da1?w=900&h=1200&fit=crop&q=85","https://images.unsplash.com/photo-1496442226666-8d4d0e62e6e9?w=900&h=1200&fit=crop&q=85"],"minutes_ago":57,"pre_liked":null},{"id":"10000000-0000-4000-8000-000000000033","email":"malik.johnson@seed.tinderclone.app","is_demo":false,"display_name":"Malik Johnson","birth_date":"1995-10-12","gender":"Man","interested_in":"everyone","bio":"Music producer & weekend pickup hoops captain. If you have strong opinions about classic R&B albums, swipe right immediately.","job_title":"Music Producer","company":"Bayline Records","school":"Howard University","city":"Oakland","latitude":37.8105,"longitude":-122.2602,"height_cm":187,"zodiac":"Libra","drinking":"Socially on weekends","smoking":"Non-smoker","workout":"Everyday","looking_for":"Long-term, open to short","anthem_title":"Nights","anthem_artist":"Frank Ocean","anthem_cover_url":"https://images.unsplash.com/photo-1583511655857-d19b40a7a54e?w=900&h=1200&fit=crop&q=85","interests":["Live Music","Vinyl Records","Running","Stand-up Comedy","Street Food","Dogs"],"prompts":[{"question":"Currently obsessed with","answer":"Sampling obscure 70s soul records and finding Oakland''s best smashburger."}],"verified":true,"explore_tags":["music-lovers","fitness","night-owls"],"photos":["https://images.unsplash.com/photo-1519345182560-3f2917c472ef?w=900&h=1200&fit=crop&crop=faces&q=85","https://images.unsplash.com/photo-1554068865-24cecd4e34b8?w=900&h=1200&fit=crop&q=85","https://images.unsplash.com/photo-1545205597-3d9d02c29597?w=900&h=1200&fit=crop&q=85"],"minutes_ago":69,"pre_liked":null},{"id":"10000000-0000-4000-8000-000000000034","email":"ruby.oconnor@seed.tinderclone.app","is_demo":false,"display_name":"Ruby O''Connor","birth_date":"2004-02-26","gender":"Woman","interested_in":"everyone","bio":"Culinary student & foster dog mom to whatever fluffy chaos needs a couch this week. Tell me your favorite brunch spot.","job_title":"Culinary Student","company":"SF Cooking School","school":"SF Cooking School","city":"San Francisco","latitude":37.7525,"longitude":-122.4184,"height_cm":164,"zodiac":"Pisces","drinking":"Socially on weekends","smoking":"Non-smoker","workout":"Sometimes","looking_for":"Short-term, open to long","anthem_title":"Espresso","anthem_artist":"Sabrina Carpenter","anthem_cover_url":"https://images.unsplash.com/photo-1442512595331-e89e73853f31?w=900&h=1200&fit=crop&q=85","interests":["Cooking","Dogs","Coffee","Street Food","Travel","Trivia Nights"],"prompts":[{"question":"Two truths and a lie","answer":"I''ve fostered 11 puppies, I burnt water once in class, I make killer gnocchi from scratch."}],"verified":true,"explore_tags":["foodies","coffee-date","travelers"],"photos":["https://images.unsplash.com/photo-1506863530036-1efeddceb993?w=900&h=1200&fit=crop&crop=faces&q=85","https://images.unsplash.com/photo-1482049016688-2d3e1b311543?w=900&h=1200&fit=crop&q=85","https://images.unsplash.com/photo-1537151625747-768eb6cf92b2?w=900&h=1200&fit=crop&q=85"],"minutes_ago":78,"pre_liked":null},{"id":"10000000-0000-4000-8000-000000000035","email":"ben.takahashi@seed.tinderclone.app","is_demo":false,"display_name":"Ben Takahashi","birth_date":"1992-07-17","gender":"Man","interested_in":"everyone","bio":"Data scientist & weekend mountaineer. Equally happy climbing Half Dome or hosting an overly ambitious homemade ramen night.","job_title":"Staff Data Scientist","company":"Spotify","school":"Stanford","city":"Burlingame","latitude":37.5841,"longitude":-122.3661,"height_cm":178,"zodiac":"Cancer","drinking":"On special occasions","smoking":"Non-smoker","workout":"Often","looking_for":"Long-term partner","anthem_title":"Everything In Its Right Place","anthem_artist":"Radiohead","anthem_cover_url":"https://images.unsplash.com/photo-1528892952291-009c663ce843?w=900&h=1200&fit=crop&q=85","interests":["Hiking","Cooking","Travel","Live Music","Reading","Photography"],"prompts":[{"question":"I''ll fall for you if","answer":"You wake up early for trailheads without complaining and love spicy food."}],"verified":true,"explore_tags":["fitness","serious-daters","travelers"],"photos":["https://images.unsplash.com/photo-1531427186611-ecfd6d936c79?w=900&h=1200&fit=crop&crop=faces&q=85","https://images.unsplash.com/photo-1505118380757-91f5f5632de0?w=900&h=1200&fit=crop&q=85","https://images.unsplash.com/photo-1501426026826-31c667bdf23d?w=900&h=1200&fit=crop&q=85"],"minutes_ago":102,"pre_liked":null}]'::jsonb;
+  v_matches jsonb := '[{"email":"sofia.alvarez@seed.tinderclone.app","action":"superlike","hours_ago":46,"msgs":[{"from":"demo","body":"Okay your Lisbon tile wall story immediately sold me. Favorite spot there?","minutes_ago":2600,"read":true,"kind":"text","media_url":null},{"from":"other","body":"Hands down Alfama at 7 AM before the trams fill up! And Pastéis de Belém is actually worth the hype.","minutes_ago":2540,"read":true,"kind":"text","media_url":null},{"from":"demo","body":"Noted for my next flight. Meanwhile, best taco in the Mission—settle this for me.","minutes_ago":1800,"read":true,"kind":"text","media_url":null},{"from":"other","body":"Taqueria El Farolito at midnight, zero hesitation. Unless we''re going classy, then Loló.","minutes_ago":1750,"read":true,"kind":"text","media_url":null},{"from":"demo","body":"Respectable answer. Pour-over at Four Barrel and a gallery walk this Saturday?","minutes_ago":210,"read":true,"kind":"text","media_url":null},{"from":"other","body":"You had me at Four Barrel! 11 AM works great—I''ll bring my film camera.","minutes_ago":185,"read":true,"kind":"text","media_url":null},{"from":"demo","body":"Locked in. I''ll try not to bore you with my vinyl opinions.","minutes_ago":140,"read":true,"kind":"text","media_url":null}]},{"email":"marcus.cole@seed.tinderclone.app","action":"like","hours_ago":20,"msgs":[{"from":"other","body":"Electric Feel as your anthem? Strong pick. Ever catch MGMT live?","minutes_ago":980,"read":true,"kind":"text","media_url":null},{"from":"demo","body":"Yes! Twice—and the second show was pure chaos in the best way.","minutes_ago":920,"read":true,"kind":"text","media_url":null},{"from":"other","body":"Jealous. Also there''s a secret jazz trio playing in North Beach Friday night if you''re free!","minutes_ago":45,"read":false,"kind":"text","media_url":null}]},{"email":"hannah.lindqvist@seed.tinderclone.app","action":"like","hours_ago":5,"msgs":[]},{"email":"devon.brooks@seed.tinderclone.app","action":"like","hours_ago":72,"msgs":[{"from":"demo","body":"Important question: what''s your unbeatable 1 AM karaoke track?","minutes_ago":3100,"read":true,"kind":"text","media_url":null},{"from":"other","body":"Mr. Brightside obviously, but I can pull off Toxic by Britney if the crowd commits.","minutes_ago":3040,"read":true,"kind":"text","media_url":null},{"from":"demo","body":"Incredible range. You''re officially recruited for the next trivia + karaoke night.","minutes_ago":2980,"read":true,"kind":"text","media_url":null},{"from":"other","body":"Sign me up! Just promise there''s ramen afterward.","minutes_ago":2950,"read":true,"kind":"text","media_url":null}]},{"email":"nadia.almansoor@seed.tinderclone.app","action":"superlike","hours_ago":14,"msgs":[{"from":"other","body":"Hold on, you''re a Pisces who takes pour-over seriously? We might need to compare SF coffee rankings.","minutes_ago":760,"read":true,"kind":"text","media_url":null},{"from":"demo","body":"Challenge accepted! My top 3 are Saint Frank, Sightglass, and Four Barrel—defend your list.","minutes_ago":720,"read":true,"kind":"text","media_url":null},{"from":"other","body":"Solid lineup, though swapping Four Barrel for Ritual earns bonus points.","minutes_ago":420,"read":true,"kind":"text","media_url":null},{"from":"demo","body":"Fair! How about we settle it with a Saturday run + pistachio croissants?","minutes_ago":180,"read":true,"kind":"text","media_url":null},{"from":"other","body":"I''m so down! 9 AM at Ferry Building? Also bringing my Berlin marathon playlist.","minutes_ago":18,"read":false,"kind":"text","media_url":null}]},{"email":"kai.watanabe@seed.tinderclone.app","action":"like","hours_ago":32,"msgs":[{"from":"demo","body":"Dawn patrol + jazz guitar? That sounds like the chillest weekend routine ever.","minutes_ago":1620,"read":true,"kind":"text","media_url":null},{"from":"other","body":"Haha it definitely beats doomscrolling! Do you surf at all or mostly stay dry?","minutes_ago":1580,"read":true,"kind":"text","media_url":null},{"from":"demo","body":"Tried twice in Pacifica, wiped out gracefully 14 times, loved every second.","minutes_ago":1200,"read":true,"kind":"text","media_url":null},{"from":"other","body":"Coffee soon?","minutes_ago":620,"read":true,"kind":"gif","media_url":"data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22320%22%20height%3D%22200%22%20viewBox%3D%220%200%20320%20200%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22bg%22%20x1%3D%220%25%22%20y1%3D%220%25%22%20x2%3D%22100%25%22%20y2%3D%22100%25%22%3E%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%239A5B3C%22%2F%3E%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23D99B66%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D%22320%22%20height%3D%22200%22%20rx%3D%2228%22%20fill%3D%22url(%23bg)%22%2F%3E%3Ccircle%20cx%3D%22272%22%20cy%3D%2240%22%20r%3D%2246%22%20fill%3D%22%23FEF3C7%22%20fill-opacity%3D%220.22%22%2F%3E%3Ccircle%20cx%3D%2248%22%20cy%3D%22170%22%20r%3D%2256%22%20fill%3D%22%23FFFFFF%22%20fill-opacity%3D%220.14%22%2F%3E%3Ctext%20x%3D%22160%22%20y%3D%2292%22%20font-size%3D%2254%22%20text-anchor%3D%22middle%22%20dominant-baseline%3D%22middle%22%3E%E2%98%95%3C%2Ftext%3E%3Ctext%20x%3D%22160%22%20y%3D%22142%22%20font-family%3D%22Plus%20Jakarta%20Sans%2C%20system-ui%2C%20-apple-system%2C%20sans-serif%22%20font-weight%3D%22800%22%20font-size%3D%2224%22%20fill%3D%22%23FFFFFF%22%20text-anchor%3D%22middle%22%20letter-spacing%3D%22-0.4%22%3ECoffee%20soon%3F%3C%2Ftext%3E%3Ctext%20x%3D%22160%22%20y%3D%22168%22%20font-family%3D%22Plus%20Jakarta%20Sans%2C%20system-ui%2C%20-apple-system%2C%20sans-serif%22%20font-weight%3D%22600%22%20font-size%3D%2213%22%20fill%3D%22%23FFFFFF%22%20fill-opacity%3D%220.88%22%20text-anchor%3D%22middle%22%3EFirst%20date%20pitch%3C%2Ftext%3E%3C%2Fsvg%3E"}]},{"email":"tessa.gallagher@seed.tinderclone.app","action":"like","hours_ago":58,"msgs":[{"from":"other","body":"27 national parks down—quick, give me your #1 must-visit park I haven''t done yet!","minutes_ago":3200,"read":true,"kind":"text","media_url":null},{"from":"demo","body":"Glacier National Park in September. Going-to-the-Sun Road at dawn is unreal.","minutes_ago":3140,"read":true,"kind":"text","media_url":null},{"from":"other","body":"Glacier is literally #1 on my fall list! Have you hiked Highline Trail?","minutes_ago":2800,"read":true,"kind":"text","media_url":null},{"from":"demo","body":"Yes! Saw three mountain goats and ate the best pb&j of my life at the saddle.","minutes_ago":2740,"read":true,"kind":"text","media_url":null},{"from":"other","body":"Okay you''re officially hired as my trip planner. Drinks in Palo Alto or SF this week?","minutes_ago":2100,"read":true,"kind":"text","media_url":null},{"from":"demo","body":"Let''s meet halfway or I''ll drive down—heard there''s a great rooftop patio near University Ave.","minutes_ago":2040,"read":true,"kind":"text","media_url":null}]}]'::jsonb;
 begin
+  -- Resolve existing demo user (or seed one if running full seed)
+  select id into v_demo_id from auth.users where lower(email) = 'demo@tinderclone.app' limit 1;
 
-  -- Alex Rivera (alex)
-  select id into v_uid from auth.users where lower(email) = lower('demo@tinderclone.app') limit 1;
-  if v_uid is null then
-    v_uid := '10000000-0000-4000-8000-000000000001'::uuid;
-    insert into auth.users (
-      instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
-      raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
-      confirmation_token, email_change, email_change_token_new, recovery_token
-    ) values (
-      '00000000-0000-0000-0000-000000000000', v_uid, 'authenticated', 'authenticated',
-      'demo@tinderclone.app', v_demo_pw, now(),
-      '{"provider":"email","providers":["email"]}'::jsonb,
-      '{"display_name":"Alex Rivera"}'::jsonb, now(), now(),
-      '', '', '', ''
-    );
-    insert into auth.identities (
-      id, user_id, identity_data, provider, provider_id, last_sign_in_at, created_at, updated_at
-    ) values (
-      gen_random_uuid(), v_uid,
-      jsonb_build_object('sub', v_uid::text, 'email', 'demo@tinderclone.app', 'email_verified', true),
-      'email', v_uid::text, now(), now(), now()
-    ) on conflict do nothing;
-  else
-    update auth.users set encrypted_password = v_demo_pw, email_confirmed_at = coalesce(email_confirmed_at, now()), updated_at = now() where id = v_uid;
-  end if;
-  v_demo_id := v_uid;
-  insert into public.profiles (
-    id, email, display_name, birth_date, gender, interested_in, bio, job_title, company, school,
-    city, latitude, longitude, height_cm, zodiac, drinking, smoking, workout, looking_for,
-    anthem_title, anthem_artist, anthem_cover_url, interests, prompts, verified, is_demo,
-    last_active_at, show_read_receipts, global_mode, min_age, max_age, max_distance_km, explore_tags
-  ) values (
-    v_uid, 'demo@tinderclone.app', 'Alex Rivera', '1999-03-14'::date,
-    'Man', 'everyone', 'Product designer who takes pour-over coffee slightly too seriously, collects vinyl I swear I''ll listen to, and always knows a taco spot within 10 minutes. Tell me your most controversial food take.',
-    'Product Designer', 'Linear Labs', 'UC Berkeley',
-    'San Francisco', 37.7749, -122.4194, 180,
-    'Pisces', 'Socially on weekends', 'Non-smoker', 'Often', 'Long-term, open to short',
-    'Electric Feel', 'MGMT', 'https://images.unsplash.com/photo-1470225620780-dba8ba36b745?w=900&h=1200&fit=crop&q=85',
-    ARRAY['Coffee', 'Design', 'Vinyl Records', 'Travel', 'Street Food', 'Hiking']::text[], '[{"question":"A perfect Sunday looks like","answer":"Ferry Building farmers market, a slow walk through Golden Gate Park, and cooking way too much pasta."},{"question":"My green flag is","answer":"I''ll remember your exact coffee order after one date and make us a road-trip playlist before we leave."}]'::jsonb, true, true,
-    now() - interval '2 minutes', true, false, 18, 45, 80, ARRAY['coffee-date', 'creative-minds', 'foodies', 'music-lovers']::text[]
-  ) on conflict (id) do update set
-    display_name = excluded.display_name, bio = excluded.bio, job_title = excluded.job_title,
-    company = excluded.company, school = excluded.school, city = excluded.city,
-    anthem_title = excluded.anthem_title, anthem_artist = excluded.anthem_artist,
-    anthem_cover_url = excluded.anthem_cover_url, interests = excluded.interests,
-    prompts = excluded.prompts, verified = excluded.verified, explore_tags = excluded.explore_tags,
-    last_active_at = excluded.last_active_at, updated_at = now();
-  delete from public.profile_photos where profile_id = v_uid;
-  insert into public.profile_photos (profile_id, url, position, is_primary) values (v_uid, 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=900&h=1200&fit=crop&crop=faces&q=85', 0, true);
-  insert into public.profile_photos (profile_id, url, position, is_primary) values (v_uid, 'https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?w=900&h=1200&fit=crop&q=85', 1, false);
-  insert into public.profile_photos (profile_id, url, position, is_primary) values (v_uid, 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=900&h=1200&fit=crop&q=85', 2, false);
-
-  -- Maya Chen (maya)
-  select id into v_uid from auth.users where lower(email) = lower('maya.chen@seed.tinderclone.app') limit 1;
-  if v_uid is null then
-    v_uid := '10000000-0000-4000-8000-000000000002'::uuid;
-    insert into auth.users (
-      instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
-      raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
-      confirmation_token, email_change, email_change_token_new, recovery_token
-    ) values (
-      '00000000-0000-0000-0000-000000000000', v_uid, 'authenticated', 'authenticated',
-      'maya.chen@seed.tinderclone.app', v_seed_pw, now(),
-      '{"provider":"email","providers":["email"]}'::jsonb,
-      '{"display_name":"Maya Chen"}'::jsonb, now(), now(),
-      '', '', '', ''
-    );
-    insert into auth.identities (
-      id, user_id, identity_data, provider, provider_id, last_sign_in_at, created_at, updated_at
-    ) values (
-      gen_random_uuid(), v_uid,
-      jsonb_build_object('sub', v_uid::text, 'email', 'maya.chen@seed.tinderclone.app', 'email_verified', true),
-      'email', v_uid::text, now(), now(), now()
-    ) on conflict do nothing;
-  end if;
-  insert into public.profiles (
-    id, email, display_name, birth_date, gender, interested_in, bio, job_title, company, school,
-    city, latitude, longitude, height_cm, zodiac, drinking, smoking, workout, looking_for,
-    anthem_title, anthem_artist, anthem_cover_url, interests, prompts, verified, is_demo,
-    last_active_at, show_read_receipts, global_mode, min_age, max_age, max_distance_km, explore_tags
-  ) values (
-    v_uid, 'maya.chen@seed.tinderclone.app', 'Maya Chen', '1999-07-22'::date,
-    'Woman', 'everyone', 'Architectural photographer chasing golden hour and flaky croissants across the Bay. Half-marathoner by morning, natural wine enthusiast by night.',
-    'Architectural Photographer', 'Studio Norte', 'RISD',
-    'San Francisco', 37.7835, -122.4089, 168,
-    'Cancer', 'Socially on weekends', 'Non-smoker', 'Often', 'Long-term partner',
-    'Pink + White', 'Frank Ocean', 'https://images.unsplash.com/photo-1487180144351-b8472da7d491?w=900&h=1200&fit=crop&q=85',
-    ARRAY['Photography', 'Architecture', 'Coffee', 'Natural Wine', 'Travel', 'Art Galleries']::text[], '[{"question":"The quickest way to my heart is","answer":"An unprompted postcard, a good cardamom bun, and knowing where to find the best rooftop view."},{"question":"Two truths and a lie","answer":"I''ve photographed 14 countries, I can solve a Rubik''s cube in under a minute, I hate matcha."}]'::jsonb, true, false,
-    now() - interval '4 minutes', true, false, 18, 45, 80, ARRAY['creative-minds', 'coffee-date', 'serious-daters', 'travelers']::text[]
-  ) on conflict (id) do update set
-    display_name = excluded.display_name, bio = excluded.bio, job_title = excluded.job_title,
-    company = excluded.company, school = excluded.school, city = excluded.city,
-    anthem_title = excluded.anthem_title, anthem_artist = excluded.anthem_artist,
-    anthem_cover_url = excluded.anthem_cover_url, interests = excluded.interests,
-    prompts = excluded.prompts, verified = excluded.verified, explore_tags = excluded.explore_tags,
-    last_active_at = excluded.last_active_at, updated_at = now();
-  delete from public.profile_photos where profile_id = v_uid;
-  insert into public.profile_photos (profile_id, url, position, is_primary) values (v_uid, 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=900&h=1200&fit=crop&crop=faces&q=85', 0, true);
-  insert into public.profile_photos (profile_id, url, position, is_primary) values (v_uid, 'https://images.unsplash.com/photo-1452587925148-ce544e77e70d?w=900&h=1200&fit=crop&q=85', 1, false);
-  insert into public.profile_photos (profile_id, url, position, is_primary) values (v_uid, 'https://images.unsplash.com/photo-1509042239860-f550ce710b93?w=900&h=1200&fit=crop&q=85', 2, false);
-
-  -- Liam Park (liam)
-  select id into v_uid from auth.users where lower(email) = lower('liam.park@seed.tinderclone.app') limit 1;
-  if v_uid is null then
-    v_uid := '10000000-0000-4000-8000-000000000003'::uuid;
-    insert into auth.users (
-      instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
-      raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
-      confirmation_token, email_change, email_change_token_new, recovery_token
-    ) values (
-      '00000000-0000-0000-0000-000000000000', v_uid, 'authenticated', 'authenticated',
-      'liam.park@seed.tinderclone.app', v_seed_pw, now(),
-      '{"provider":"email","providers":["email"]}'::jsonb,
-      '{"display_name":"Liam Park"}'::jsonb, now(), now(),
-      '', '', '', ''
-    );
-    insert into auth.identities (
-      id, user_id, identity_data, provider, provider_id, last_sign_in_at, created_at, updated_at
-    ) values (
-      gen_random_uuid(), v_uid,
-      jsonb_build_object('sub', v_uid::text, 'email', 'liam.park@seed.tinderclone.app', 'email_verified', true),
-      'email', v_uid::text, now(), now(), now()
-    ) on conflict do nothing;
-  end if;
-  insert into public.profiles (
-    id, email, display_name, birth_date, gender, interested_in, bio, job_title, company, school,
-    city, latitude, longitude, height_cm, zodiac, drinking, smoking, workout, looking_for,
-    anthem_title, anthem_artist, anthem_cover_url, interests, prompts, verified, is_demo,
-    last_active_at, show_read_receipts, global_mode, min_age, max_age, max_distance_km, explore_tags
-  ) values (
-    v_uid, 'liam.park@seed.tinderclone.app', 'Liam Park', '1997-11-03'::date,
-    'Man', 'everyone', 'Sound engineer & weekend trail runner. Will happily debate the best ramen in Japantown or lend you a jacket at Outside Lands.',
-    'Audio Engineer', 'Sonoma Sound', 'Stanford',
-    'San Francisco', 37.7689, -122.4292, 183,
-    'Scorpio', 'On special occasions', 'Non-smoker', 'Everyday', 'Long-term, open to short',
-    'Less I Know The Better', 'Tame Impala', 'https://images.unsplash.com/photo-1511379938547-c1f69419868d?w=900&h=1200&fit=crop&q=85',
-    ARRAY['Live Music', 'Vinyl Records', 'Running', 'Street Food', 'Coffee', 'Hiking']::text[], '[{"question":"We''ll get along if","answer":"You treat concert earplugs seriously and still want late-night dumplings after the encore."},{"question":"Currently obsessed with","answer":"Restoring a 1978 Technics turntable and perfecting crispy chili oil from scratch."}]'::jsonb, true, false,
-    now() - interval '9 minutes', true, false, 18, 45, 80, ARRAY['music-lovers', 'foodies', 'fitness', 'night-owls']::text[]
-  ) on conflict (id) do update set
-    display_name = excluded.display_name, bio = excluded.bio, job_title = excluded.job_title,
-    company = excluded.company, school = excluded.school, city = excluded.city,
-    anthem_title = excluded.anthem_title, anthem_artist = excluded.anthem_artist,
-    anthem_cover_url = excluded.anthem_cover_url, interests = excluded.interests,
-    prompts = excluded.prompts, verified = excluded.verified, explore_tags = excluded.explore_tags,
-    last_active_at = excluded.last_active_at, updated_at = now();
-  delete from public.profile_photos where profile_id = v_uid;
-  insert into public.profile_photos (profile_id, url, position, is_primary) values (v_uid, 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=900&h=1200&fit=crop&crop=faces&q=85', 0, true);
-  insert into public.profile_photos (profile_id, url, position, is_primary) values (v_uid, 'https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?w=900&h=1200&fit=crop&q=85', 1, false);
-  insert into public.profile_photos (profile_id, url, position, is_primary) values (v_uid, 'https://images.unsplash.com/photo-1551632811-561732d1e306?w=900&h=1200&fit=crop&q=85', 2, false);
-
-  -- Elena Morales (elena)
-  select id into v_uid from auth.users where lower(email) = lower('elena.morales@seed.tinderclone.app') limit 1;
-  if v_uid is null then
-    v_uid := '10000000-0000-4000-8000-000000000004'::uuid;
-    insert into auth.users (
-      instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
-      raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
-      confirmation_token, email_change, email_change_token_new, recovery_token
-    ) values (
-      '00000000-0000-0000-0000-000000000000', v_uid, 'authenticated', 'authenticated',
-      'elena.morales@seed.tinderclone.app', v_seed_pw, now(),
-      '{"provider":"email","providers":["email"]}'::jsonb,
-      '{"display_name":"Elena Morales"}'::jsonb, now(), now(),
-      '', '', '', ''
-    );
-    insert into auth.identities (
-      id, user_id, identity_data, provider, provider_id, last_sign_in_at, created_at, updated_at
-    ) values (
-      gen_random_uuid(), v_uid,
-      jsonb_build_object('sub', v_uid::text, 'email', 'elena.morales@seed.tinderclone.app', 'email_verified', true),
-      'email', v_uid::text, now(), now(), now()
-    ) on conflict do nothing;
-  end if;
-  insert into public.profiles (
-    id, email, display_name, birth_date, gender, interested_in, bio, job_title, company, school,
-    city, latitude, longitude, height_cm, zodiac, drinking, smoking, workout, looking_for,
-    anthem_title, anthem_artist, anthem_cover_url, interests, prompts, verified, is_demo,
-    last_active_at, show_read_receipts, global_mode, min_age, max_age, max_distance_km, explore_tags
-  ) values (
-    v_uid, 'elena.morales@seed.tinderclone.app', 'Elena Morales', '1998-05-18'::date,
-    'Woman', 'everyone', 'Pediatric resident running on iced oat lattes and pure optimism. Looking for someone who laughs at bad puns and dances in the kitchen.',
-    'Resident Physician', 'UCSF Medical Center', 'UCLA',
-    'San Francisco', 37.7631, -122.4586, 165,
-    'Taurus', 'Socially on weekends', 'Non-smoker', 'Sometimes', 'Long-term partner',
-    'Golden Hour', 'Kacey Musgraves', 'https://images.unsplash.com/photo-1461784121038-f088ca1e7714?w=900&h=1200&fit=crop&q=85',
-    ARRAY['Coffee', 'Cooking', 'Yoga', 'Dogs', 'Travel', 'Stand-up Comedy']::text[], '[{"question":"My most controversial food opinion is","answer":"Pineapple belongs on pizza when paired with jalapeños. I will not be taking questions."},{"question":"I''ll fall for you if","answer":"You send voice notes instead of novels and say hi to every dog we pass."}]'::jsonb, true, false,
-    now() - interval '14 minutes', true, false, 18, 45, 80, ARRAY['serious-daters', 'coffee-date', 'foodies']::text[]
-  ) on conflict (id) do update set
-    display_name = excluded.display_name, bio = excluded.bio, job_title = excluded.job_title,
-    company = excluded.company, school = excluded.school, city = excluded.city,
-    anthem_title = excluded.anthem_title, anthem_artist = excluded.anthem_artist,
-    anthem_cover_url = excluded.anthem_cover_url, interests = excluded.interests,
-    prompts = excluded.prompts, verified = excluded.verified, explore_tags = excluded.explore_tags,
-    last_active_at = excluded.last_active_at, updated_at = now();
-  delete from public.profile_photos where profile_id = v_uid;
-  insert into public.profile_photos (profile_id, url, position, is_primary) values (v_uid, 'https://images.unsplash.com/photo-1517841905240-472988babdf9?w=900&h=1200&fit=crop&crop=faces&q=85', 0, true);
-  insert into public.profile_photos (profile_id, url, position, is_primary) values (v_uid, 'https://images.unsplash.com/photo-1517849845537-4d257902454a?w=900&h=1200&fit=crop&q=85', 1, false);
-  insert into public.profile_photos (profile_id, url, position, is_primary) values (v_uid, 'https://images.unsplash.com/photo-1504674900247-0877df9cc836?w=900&h=1200&fit=crop&q=85', 2, false);
-
-  -- Noah Bennett (noah)
-  select id into v_uid from auth.users where lower(email) = lower('noah.bennett@seed.tinderclone.app') limit 1;
-  if v_uid is null then
-    v_uid := '10000000-0000-4000-8000-000000000005'::uuid;
-    insert into auth.users (
-      instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
-      raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
-      confirmation_token, email_change, email_change_token_new, recovery_token
-    ) values (
-      '00000000-0000-0000-0000-000000000000', v_uid, 'authenticated', 'authenticated',
-      'noah.bennett@seed.tinderclone.app', v_seed_pw, now(),
-      '{"provider":"email","providers":["email"]}'::jsonb,
-      '{"display_name":"Noah Bennett"}'::jsonb, now(), now(),
-      '', '', '', ''
-    );
-    insert into auth.identities (
-      id, user_id, identity_data, provider, provider_id, last_sign_in_at, created_at, updated_at
-    ) values (
-      gen_random_uuid(), v_uid,
-      jsonb_build_object('sub', v_uid::text, 'email', 'noah.bennett@seed.tinderclone.app', 'email_verified', true),
-      'email', v_uid::text, now(), now(), now()
-    ) on conflict do nothing;
-  end if;
-  insert into public.profiles (
-    id, email, display_name, birth_date, gender, interested_in, bio, job_title, company, school,
-    city, latitude, longitude, height_cm, zodiac, drinking, smoking, workout, looking_for,
-    anthem_title, anthem_artist, anthem_cover_url, interests, prompts, verified, is_demo,
-    last_active_at, show_read_receipts, global_mode, min_age, max_age, max_distance_km, explore_tags
-  ) values (
-    v_uid, 'noah.bennett@seed.tinderclone.app', 'Noah Bennett', '1996-09-29'::date,
-    'Man', 'everyone', 'Climate tech founder by day, amateur sourdough baker by weekend. Big fan of spontaneous Pacific Coast Highway drives.',
-    'Founder', 'Canopy Grid', 'MIT',
-    'Sausalito', 37.8591, -122.4853, 186,
-    'Libra', 'Socially on weekends', 'Non-smoker', 'Often', 'Long-term partner',
-    'Alaska', 'Maggie Rogers', 'https://images.unsplash.com/photo-1510915361894-db8b60106cb1?w=900&h=1200&fit=crop&q=85',
-    ARRAY['Hiking', 'Road Trips', 'Surfing', 'Cooking', 'Podcasts', 'Travel']::text[], '[{"question":"The best trip I ever took was","answer":"Three weeks driving through Patagonia with a rented camera and terrible Spanish."},{"question":"I''m overly competitive about","answer":"Mario Kart, pub trivia, and parallel parking on a steep hill."}]'::jsonb, true, false,
-    now() - interval '22 minutes', true, false, 18, 45, 80, ARRAY['travelers', 'fitness', 'serious-daters']::text[]
-  ) on conflict (id) do update set
-    display_name = excluded.display_name, bio = excluded.bio, job_title = excluded.job_title,
-    company = excluded.company, school = excluded.school, city = excluded.city,
-    anthem_title = excluded.anthem_title, anthem_artist = excluded.anthem_artist,
-    anthem_cover_url = excluded.anthem_cover_url, interests = excluded.interests,
-    prompts = excluded.prompts, verified = excluded.verified, explore_tags = excluded.explore_tags,
-    last_active_at = excluded.last_active_at, updated_at = now();
-  delete from public.profile_photos where profile_id = v_uid;
-  insert into public.profile_photos (profile_id, url, position, is_primary) values (v_uid, 'https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?w=900&h=1200&fit=crop&crop=faces&q=85', 0, true);
-  insert into public.profile_photos (profile_id, url, position, is_primary) values (v_uid, 'https://images.unsplash.com/photo-1502680390469-be75c86b636f?w=900&h=1200&fit=crop&q=85', 1, false);
-  insert into public.profile_photos (profile_id, url, position, is_primary) values (v_uid, 'https://images.unsplash.com/photo-1469854523086-cc02fe5d8800?w=900&h=1200&fit=crop&q=85', 2, false);
-
-  -- Priya Nair (priya)
-  select id into v_uid from auth.users where lower(email) = lower('priya.nair@seed.tinderclone.app') limit 1;
-  if v_uid is null then
-    v_uid := '10000000-0000-4000-8000-000000000006'::uuid;
-    insert into auth.users (
-      instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
-      raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
-      confirmation_token, email_change, email_change_token_new, recovery_token
-    ) values (
-      '00000000-0000-0000-0000-000000000000', v_uid, 'authenticated', 'authenticated',
-      'priya.nair@seed.tinderclone.app', v_seed_pw, now(),
-      '{"provider":"email","providers":["email"]}'::jsonb,
-      '{"display_name":"Priya Nair"}'::jsonb, now(), now(),
-      '', '', '', ''
-    );
-    insert into auth.identities (
-      id, user_id, identity_data, provider, provider_id, last_sign_in_at, created_at, updated_at
-    ) values (
-      gen_random_uuid(), v_uid,
-      jsonb_build_object('sub', v_uid::text, 'email', 'priya.nair@seed.tinderclone.app', 'email_verified', true),
-      'email', v_uid::text, now(), now(), now()
-    ) on conflict do nothing;
-  end if;
-  insert into public.profiles (
-    id, email, display_name, birth_date, gender, interested_in, bio, job_title, company, school,
-    city, latitude, longitude, height_cm, zodiac, drinking, smoking, workout, looking_for,
-    anthem_title, anthem_artist, anthem_cover_url, interests, prompts, verified, is_demo,
-    last_active_at, show_read_receipts, global_mode, min_age, max_age, max_distance_km, explore_tags
-  ) values (
-    v_uid, 'priya.nair@seed.tinderclone.app', 'Priya Nair', '2000-02-11'::date,
-    'Woman', 'everyone', 'Brand strategist & ceramicist making slightly lopsided mugs. Looking for a museum partner who actually reads the tiny plaques.',
-    'Brand Strategist', 'Figma', 'Brown University',
-    'Oakland', 37.8044, -122.2712, 162,
-    'Aquarius', 'Socially on weekends', 'Non-smoker', 'Often', 'Long-term, open to short',
-    'Heat Waves', 'Glass Animals', 'https://images.unsplash.com/photo-1508700115892-45ecd05ae2ad?w=900&h=1200&fit=crop&q=85',
-    ARRAY['Design', 'Art Galleries', 'Thrifting', 'Coffee', 'Pilates', 'Indie Film']::text[], '[{"question":"Don''t hate me if I","answer":"Turn our coffee walk into a two-hour detour through a vintage bookstore."},{"question":"You should leave a comment if","answer":"You''ve got a playlist for rainy Sundays or a favorite gallery in the city."}]'::jsonb, true, false,
-    now() - interval '18 minutes', true, false, 18, 45, 80, ARRAY['creative-minds', 'coffee-date', 'night-owls']::text[]
-  ) on conflict (id) do update set
-    display_name = excluded.display_name, bio = excluded.bio, job_title = excluded.job_title,
-    company = excluded.company, school = excluded.school, city = excluded.city,
-    anthem_title = excluded.anthem_title, anthem_artist = excluded.anthem_artist,
-    anthem_cover_url = excluded.anthem_cover_url, interests = excluded.interests,
-    prompts = excluded.prompts, verified = excluded.verified, explore_tags = excluded.explore_tags,
-    last_active_at = excluded.last_active_at, updated_at = now();
-  delete from public.profile_photos where profile_id = v_uid;
-  insert into public.profile_photos (profile_id, url, position, is_primary) values (v_uid, 'https://images.unsplash.com/photo-1524504388940-b1c1722653e1?w=900&h=1200&fit=crop&crop=faces&q=85', 0, true);
-  insert into public.profile_photos (profile_id, url, position, is_primary) values (v_uid, 'https://images.unsplash.com/photo-1513364776144-60967b0f800f?w=900&h=1200&fit=crop&q=85', 1, false);
-  insert into public.profile_photos (profile_id, url, position, is_primary) values (v_uid, 'https://images.unsplash.com/photo-1497935586351-b67a49e012bf?w=900&h=1200&fit=crop&q=85', 2, false);
-
-  -- Zoe Takahashi (zoe)
-  select id into v_uid from auth.users where lower(email) = lower('zoe.takahashi@seed.tinderclone.app') limit 1;
-  if v_uid is null then
-    v_uid := '10000000-0000-4000-8000-000000000007'::uuid;
-    insert into auth.users (
-      instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
-      raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
-      confirmation_token, email_change, email_change_token_new, recovery_token
-    ) values (
-      '00000000-0000-0000-0000-000000000000', v_uid, 'authenticated', 'authenticated',
-      'zoe.takahashi@seed.tinderclone.app', v_seed_pw, now(),
-      '{"provider":"email","providers":["email"]}'::jsonb,
-      '{"display_name":"Zoe Takahashi"}'::jsonb, now(), now(),
-      '', '', '', ''
-    );
-    insert into auth.identities (
-      id, user_id, identity_data, provider, provider_id, last_sign_in_at, created_at, updated_at
-    ) values (
-      gen_random_uuid(), v_uid,
-      jsonb_build_object('sub', v_uid::text, 'email', 'zoe.takahashi@seed.tinderclone.app', 'email_verified', true),
-      'email', v_uid::text, now(), now(), now()
-    ) on conflict do nothing;
-  end if;
-  insert into public.profiles (
-    id, email, display_name, birth_date, gender, interested_in, bio, job_title, company, school,
-    city, latitude, longitude, height_cm, zodiac, drinking, smoking, workout, looking_for,
-    anthem_title, anthem_artist, anthem_cover_url, interests, prompts, verified, is_demo,
-    last_active_at, show_read_receipts, global_mode, min_age, max_age, max_distance_km, explore_tags
-  ) values (
-    v_uid, 'zoe.takahashi@seed.tinderclone.app', 'Zoe Takahashi', '1998-12-08'::date,
-    'Woman', 'everyone', 'Bouldering addict, late-night izakaya hunter, and proud plant parent (19 alive, 2 under negotiation).',
-    'Software Engineer', 'Stripe', 'University of Washington',
-    'San Francisco', 37.7577, -122.4376, 164,
-    'Sagittarius', 'On special occasions', 'Non-smoker', 'Everyday', 'Short-term, open to long',
-    'Midnight City', 'M83', 'https://images.unsplash.com/photo-1459749411175-04bf5292ceea?w=900&h=1200&fit=crop&q=85',
-    ARRAY['Climbing', 'Street Food', 'Travel', 'Board Games', 'Live Music', 'Specialty Tea']::text[], '[{"question":"A perfect Sunday looks like","answer":"Crushing a V5 problem, finding spicy tonkotsu, and catching a midnight screening at the Roxie."},{"question":"I''m overly competitive about","answer":"Catan, trivia nights, and guessing the plot twist before minute 30."}]'::jsonb, false, false,
-    now() - interval '27 minutes', true, false, 18, 45, 80, ARRAY['fitness', 'foodies', 'night-owls', 'travelers']::text[]
-  ) on conflict (id) do update set
-    display_name = excluded.display_name, bio = excluded.bio, job_title = excluded.job_title,
-    company = excluded.company, school = excluded.school, city = excluded.city,
-    anthem_title = excluded.anthem_title, anthem_artist = excluded.anthem_artist,
-    anthem_cover_url = excluded.anthem_cover_url, interests = excluded.interests,
-    prompts = excluded.prompts, verified = excluded.verified, explore_tags = excluded.explore_tags,
-    last_active_at = excluded.last_active_at, updated_at = now();
-  delete from public.profile_photos where profile_id = v_uid;
-  insert into public.profile_photos (profile_id, url, position, is_primary) values (v_uid, 'https://images.unsplash.com/photo-1529626455594-4ff0802cfb7e?w=900&h=1200&fit=crop&crop=faces&q=85', 0, true);
-  insert into public.profile_photos (profile_id, url, position, is_primary) values (v_uid, 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=900&h=1200&fit=crop&q=85', 1, false);
-  insert into public.profile_photos (profile_id, url, position, is_primary) values (v_uid, 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?w=900&h=1200&fit=crop&q=85', 2, false);
-
-  -- Sofia Alvarez (sofia)
-  select id into v_uid from auth.users where lower(email) = lower('sofia.alvarez@seed.tinderclone.app') limit 1;
-  if v_uid is null then
-    v_uid := '10000000-0000-4000-8000-000000000008'::uuid;
-    insert into auth.users (
-      instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
-      raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
-      confirmation_token, email_change, email_change_token_new, recovery_token
-    ) values (
-      '00000000-0000-0000-0000-000000000000', v_uid, 'authenticated', 'authenticated',
-      'sofia.alvarez@seed.tinderclone.app', v_seed_pw, now(),
-      '{"provider":"email","providers":["email"]}'::jsonb,
-      '{"display_name":"Sofia Alvarez"}'::jsonb, now(), now(),
-      '', '', '', ''
-    );
-    insert into auth.identities (
-      id, user_id, identity_data, provider, provider_id, last_sign_in_at, created_at, updated_at
-    ) values (
-      gen_random_uuid(), v_uid,
-      jsonb_build_object('sub', v_uid::text, 'email', 'sofia.alvarez@seed.tinderclone.app', 'email_verified', true),
-      'email', v_uid::text, now(), now(), now()
-    ) on conflict do nothing;
-  end if;
-  insert into public.profiles (
-    id, email, display_name, birth_date, gender, interested_in, bio, job_title, company, school,
-    city, latitude, longitude, height_cm, zodiac, drinking, smoking, workout, looking_for,
-    anthem_title, anthem_artist, anthem_cover_url, interests, prompts, verified, is_demo,
-    last_active_at, show_read_receipts, global_mode, min_age, max_age, max_distance_km, explore_tags
-  ) values (
-    v_uid, 'sofia.alvarez@seed.tinderclone.app', 'Sofia Alvarez', '1998-04-12'::date,
-    'Woman', 'everyone', 'Art director & mezcal enthusiast. Splitting my time between gallery openings, Mission tacos, and planning a trip to Oaxaca.',
-    'Art Director', 'Koto Studio', 'Parsons',
-    'San Francisco', 37.7599, -122.4148, 169,
-    'Aries', 'Socially on weekends', 'Non-smoker', 'Often', 'Long-term, open to short',
-    'Breathe Deeper', 'Tame Impala', 'https://images.unsplash.com/photo-1514525253161-7a46d19cd819?w=900&h=1200&fit=crop&q=85',
-    ARRAY['Design', 'Art Galleries', 'Street Food', 'Travel', 'Coffee', 'Natural Wine']::text[], '[{"question":"The quickest way to my heart is","answer":"Good banter, strong espresso, and recommending a movie I''ve somehow never seen."},{"question":"The best trip I ever took was","answer":"A week in Lisbon eating pastel de nata twice a day and sketching tile walls."}]'::jsonb, true, false,
-    now() - interval '3 minutes', true, false, 18, 45, 80, ARRAY['creative-minds', 'foodies', 'travelers', 'coffee-date']::text[]
-  ) on conflict (id) do update set
-    display_name = excluded.display_name, bio = excluded.bio, job_title = excluded.job_title,
-    company = excluded.company, school = excluded.school, city = excluded.city,
-    anthem_title = excluded.anthem_title, anthem_artist = excluded.anthem_artist,
-    anthem_cover_url = excluded.anthem_cover_url, interests = excluded.interests,
-    prompts = excluded.prompts, verified = excluded.verified, explore_tags = excluded.explore_tags,
-    last_active_at = excluded.last_active_at, updated_at = now();
-  delete from public.profile_photos where profile_id = v_uid;
-  insert into public.profile_photos (profile_id, url, position, is_primary) values (v_uid, 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=900&h=1200&fit=crop&crop=faces&q=85', 0, true);
-  insert into public.profile_photos (profile_id, url, position, is_primary) values (v_uid, 'https://images.unsplash.com/photo-1488646953014-85cb44e25828?w=900&h=1200&fit=crop&q=85', 1, false);
-  insert into public.profile_photos (profile_id, url, position, is_primary) values (v_uid, 'https://images.unsplash.com/photo-1555396273-367ea4eb4db5?w=900&h=1200&fit=crop&q=85', 2, false);
-
-  -- Marcus Cole (marcus)
-  select id into v_uid from auth.users where lower(email) = lower('marcus.cole@seed.tinderclone.app') limit 1;
-  if v_uid is null then
-    v_uid := '10000000-0000-4000-8000-000000000009'::uuid;
-    insert into auth.users (
-      instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
-      raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
-      confirmation_token, email_change, email_change_token_new, recovery_token
-    ) values (
-      '00000000-0000-0000-0000-000000000000', v_uid, 'authenticated', 'authenticated',
-      'marcus.cole@seed.tinderclone.app', v_seed_pw, now(),
-      '{"provider":"email","providers":["email"]}'::jsonb,
-      '{"display_name":"Marcus Cole"}'::jsonb, now(), now(),
-      '', '', '', ''
-    );
-    insert into auth.identities (
-      id, user_id, identity_data, provider, provider_id, last_sign_in_at, created_at, updated_at
-    ) values (
-      gen_random_uuid(), v_uid,
-      jsonb_build_object('sub', v_uid::text, 'email', 'marcus.cole@seed.tinderclone.app', 'email_verified', true),
-      'email', v_uid::text, now(), now(), now()
-    ) on conflict do nothing;
-  end if;
-  insert into public.profiles (
-    id, email, display_name, birth_date, gender, interested_in, bio, job_title, company, school,
-    city, latitude, longitude, height_cm, zodiac, drinking, smoking, workout, looking_for,
-    anthem_title, anthem_artist, anthem_cover_url, interests, prompts, verified, is_demo,
-    last_active_at, show_read_receipts, global_mode, min_age, max_age, max_distance_km, explore_tags
-  ) values (
-    v_uid, 'marcus.cole@seed.tinderclone.app', 'Marcus Cole', '1996-08-25'::date,
-    'Man', 'everyone', 'Architectural lighting designer and vinyl nerd. I know every hidden jazz bar in the city and make a mean spicy margarita.',
-    'Lighting Designer', 'Atelier Lumen', 'Cal Poly',
-    'San Francisco', 37.7793, -122.4193, 185,
-    'Virgo', 'Socially on weekends', 'Non-smoker', 'Often', 'Long-term partner',
-    'Redbone', 'Childish Gambino', 'https://images.unsplash.com/photo-1533174072545-7a4b6ad7a6c3?w=900&h=1200&fit=crop&q=85',
-    ARRAY['Vinyl Records', 'Live Music', 'Architecture', 'Cooking', 'Hiking', 'Photography']::text[], '[{"question":"We''ll get along if","answer":"You appreciate a great dim-lit cocktail bar and stay out way past your bedtime for live brass."}]'::jsonb, true, false,
-    now() - interval '6 minutes', true, false, 18, 45, 80, ARRAY['music-lovers', 'night-owls', 'creative-minds']::text[]
-  ) on conflict (id) do update set
-    display_name = excluded.display_name, bio = excluded.bio, job_title = excluded.job_title,
-    company = excluded.company, school = excluded.school, city = excluded.city,
-    anthem_title = excluded.anthem_title, anthem_artist = excluded.anthem_artist,
-    anthem_cover_url = excluded.anthem_cover_url, interests = excluded.interests,
-    prompts = excluded.prompts, verified = excluded.verified, explore_tags = excluded.explore_tags,
-    last_active_at = excluded.last_active_at, updated_at = now();
-  delete from public.profile_photos where profile_id = v_uid;
-  insert into public.profile_photos (profile_id, url, position, is_primary) values (v_uid, 'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?w=900&h=1200&fit=crop&crop=faces&q=85', 0, true);
-  insert into public.profile_photos (profile_id, url, position, is_primary) values (v_uid, 'https://images.unsplash.com/photo-1514933651103-005eec06c04b?w=900&h=1200&fit=crop&q=85', 1, false);
-  insert into public.profile_photos (profile_id, url, position, is_primary) values (v_uid, 'https://images.unsplash.com/photo-1508739773434-c26b3d09e071?w=900&h=1200&fit=crop&q=85', 2, false);
-
-  -- Hannah Lindqvist (hannah)
-  select id into v_uid from auth.users where lower(email) = lower('hannah.lindqvist@seed.tinderclone.app') limit 1;
-  if v_uid is null then
-    v_uid := '10000000-0000-4000-8000-000000000010'::uuid;
-    insert into auth.users (
-      instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
-      raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
-      confirmation_token, email_change, email_change_token_new, recovery_token
-    ) values (
-      '00000000-0000-0000-0000-000000000000', v_uid, 'authenticated', 'authenticated',
-      'hannah.lindqvist@seed.tinderclone.app', v_seed_pw, now(),
-      '{"provider":"email","providers":["email"]}'::jsonb,
-      '{"display_name":"Hannah Lindqvist"}'::jsonb, now(), now(),
-      '', '', '', ''
-    );
-    insert into auth.identities (
-      id, user_id, identity_data, provider, provider_id, last_sign_in_at, created_at, updated_at
-    ) values (
-      gen_random_uuid(), v_uid,
-      jsonb_build_object('sub', v_uid::text, 'email', 'hannah.lindqvist@seed.tinderclone.app', 'email_verified', true),
-      'email', v_uid::text, now(), now(), now()
-    ) on conflict do nothing;
-  end if;
-  insert into public.profiles (
-    id, email, display_name, birth_date, gender, interested_in, bio, job_title, company, school,
-    city, latitude, longitude, height_cm, zodiac, drinking, smoking, workout, looking_for,
-    anthem_title, anthem_artist, anthem_cover_url, interests, prompts, verified, is_demo,
-    last_active_at, show_read_receipts, global_mode, min_age, max_age, max_distance_km, explore_tags
-  ) values (
-    v_uid, 'hannah.lindqvist@seed.tinderclone.app', 'Hannah Lindqvist', '1999-10-04'::date,
-    'Woman', 'everyone', 'Marine biologist studying kelp forests along the coast. Give me cold ocean water, warm cinnamon rolls, and a golden retriever.',
-    'Marine Biologist', 'Monterey Bay Lab', 'UC Santa Cruz',
-    'Marin', 37.906, -122.545, 173,
-    'Libra', 'On special occasions', 'Non-smoker', 'Everyday', 'Long-term partner',
-    'Holocene', 'Bon Iver', 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=900&h=1200&fit=crop&q=85',
-    ARRAY['Surfing', 'Hiking', 'Dogs', 'Travel', 'Coffee', 'Reading']::text[], '[{"question":"A perfect Sunday looks like","answer":"Early tide-pool walk, post-surf burrito, and reading on the porch until sunset."}]'::jsonb, true, false,
-    now() - interval '15 minutes', true, false, 18, 45, 80, ARRAY['fitness', 'travelers', 'serious-daters', 'coffee-date']::text[]
-  ) on conflict (id) do update set
-    display_name = excluded.display_name, bio = excluded.bio, job_title = excluded.job_title,
-    company = excluded.company, school = excluded.school, city = excluded.city,
-    anthem_title = excluded.anthem_title, anthem_artist = excluded.anthem_artist,
-    anthem_cover_url = excluded.anthem_cover_url, interests = excluded.interests,
-    prompts = excluded.prompts, verified = excluded.verified, explore_tags = excluded.explore_tags,
-    last_active_at = excluded.last_active_at, updated_at = now();
-  delete from public.profile_photos where profile_id = v_uid;
-  insert into public.profile_photos (profile_id, url, position, is_primary) values (v_uid, 'https://images.unsplash.com/photo-1531746020798-e6953c6e8e04?w=900&h=1200&fit=crop&crop=faces&q=85', 0, true);
-  insert into public.profile_photos (profile_id, url, position, is_primary) values (v_uid, 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=900&h=1200&fit=crop&q=85', 1, false);
-  insert into public.profile_photos (profile_id, url, position, is_primary) values (v_uid, 'https://images.unsplash.com/photo-1543466835-00a7907e9de1?w=900&h=1200&fit=crop&q=85', 2, false);
-
-  -- Devon Brooks (devon)
-  select id into v_uid from auth.users where lower(email) = lower('devon.brooks@seed.tinderclone.app') limit 1;
-  if v_uid is null then
-    v_uid := '10000000-0000-4000-8000-000000000011'::uuid;
-    insert into auth.users (
-      instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
-      raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
-      confirmation_token, email_change, email_change_token_new, recovery_token
-    ) values (
-      '00000000-0000-0000-0000-000000000000', v_uid, 'authenticated', 'authenticated',
-      'devon.brooks@seed.tinderclone.app', v_seed_pw, now(),
-      '{"provider":"email","providers":["email"]}'::jsonb,
-      '{"display_name":"Devon Brooks"}'::jsonb, now(), now(),
-      '', '', '', ''
-    );
-    insert into auth.identities (
-      id, user_id, identity_data, provider, provider_id, last_sign_in_at, created_at, updated_at
-    ) values (
-      gen_random_uuid(), v_uid,
-      jsonb_build_object('sub', v_uid::text, 'email', 'devon.brooks@seed.tinderclone.app', 'email_verified', true),
-      'email', v_uid::text, now(), now(), now()
-    ) on conflict do nothing;
-  end if;
-  insert into public.profiles (
-    id, email, display_name, birth_date, gender, interested_in, bio, job_title, company, school,
-    city, latitude, longitude, height_cm, zodiac, drinking, smoking, workout, looking_for,
-    anthem_title, anthem_artist, anthem_cover_url, interests, prompts, verified, is_demo,
-    last_active_at, show_read_receipts, global_mode, min_age, max_age, max_distance_km, explore_tags
-  ) values (
-    v_uid, 'devon.brooks@seed.tinderclone.app', 'Devon Brooks', '1997-01-19'::date,
-    'Non-binary', 'everyone', 'Indie game producer, thrift-store detective, and karaoke closer. Always down for ramen at midnight or a Sunday flea market.',
-    'Game Producer', 'Mothlight Games', 'USC',
-    'Berkeley', 37.8715, -122.273, 175,
-    'Capricorn', 'Socially on weekends', 'Non-smoker', 'Sometimes', 'New friends',
-    'Supercut', 'Lorde', 'https://images.unsplash.com/photo-1507608616759-54f48f0af0ee?w=900&h=1200&fit=crop&q=85',
-    ARRAY['Karaoke', 'Thrifting', 'Board Games', 'Indie Film', 'Street Food', 'Cats']::text[], '[{"question":"Don''t hate me if I","answer":"Force you to sing a 2000s duet at 1 AM and judge restaurants solely on their chili crisp."}]'::jsonb, true, false,
-    now() - interval '11 minutes', true, false, 18, 45, 80, ARRAY['night-owls', 'music-lovers', 'creative-minds', 'foodies']::text[]
-  ) on conflict (id) do update set
-    display_name = excluded.display_name, bio = excluded.bio, job_title = excluded.job_title,
-    company = excluded.company, school = excluded.school, city = excluded.city,
-    anthem_title = excluded.anthem_title, anthem_artist = excluded.anthem_artist,
-    anthem_cover_url = excluded.anthem_cover_url, interests = excluded.interests,
-    prompts = excluded.prompts, verified = excluded.verified, explore_tags = excluded.explore_tags,
-    last_active_at = excluded.last_active_at, updated_at = now();
-  delete from public.profile_photos where profile_id = v_uid;
-  insert into public.profile_photos (profile_id, url, position, is_primary) values (v_uid, 'https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?w=900&h=1200&fit=crop&crop=faces&q=85', 0, true);
-  insert into public.profile_photos (profile_id, url, position, is_primary) values (v_uid, 'https://images.unsplash.com/photo-1483985988355-763728e1935b?w=900&h=1200&fit=crop&q=85', 1, false);
-  insert into public.profile_photos (profile_id, url, position, is_primary) values (v_uid, 'https://images.unsplash.com/photo-1514888286974-6c03e2ca1dba?w=900&h=1200&fit=crop&q=85', 2, false);
-
-  -- Claire Dubois (claire)
-  select id into v_uid from auth.users where lower(email) = lower('claire.dubois@seed.tinderclone.app') limit 1;
-  if v_uid is null then
-    v_uid := '10000000-0000-4000-8000-000000000012'::uuid;
-    insert into auth.users (
-      instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
-      raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
-      confirmation_token, email_change, email_change_token_new, recovery_token
-    ) values (
-      '00000000-0000-0000-0000-000000000000', v_uid, 'authenticated', 'authenticated',
-      'claire.dubois@seed.tinderclone.app', v_seed_pw, now(),
-      '{"provider":"email","providers":["email"]}'::jsonb,
-      '{"display_name":"Claire Dubois"}'::jsonb, now(), now(),
-      '', '', '', ''
-    );
-    insert into auth.identities (
-      id, user_id, identity_data, provider, provider_id, last_sign_in_at, created_at, updated_at
-    ) values (
-      gen_random_uuid(), v_uid,
-      jsonb_build_object('sub', v_uid::text, 'email', 'claire.dubois@seed.tinderclone.app', 'email_verified', true),
-      'email', v_uid::text, now(), now(), now()
-    ) on conflict do nothing;
-  end if;
-  insert into public.profiles (
-    id, email, display_name, birth_date, gender, interested_in, bio, job_title, company, school,
-    city, latitude, longitude, height_cm, zodiac, drinking, smoking, workout, looking_for,
-    anthem_title, anthem_artist, anthem_cover_url, interests, prompts, verified, is_demo,
-    last_active_at, show_read_receipts, global_mode, min_age, max_age, max_distance_km, explore_tags
-  ) values (
-    v_uid, 'claire.dubois@seed.tinderclone.app', 'Claire Dubois', '1999-06-15'::date,
-    'Woman', 'everyone', 'Pastry chef turned cookbook editor. Let me make you croissants after our third date and steal your hoodies after the fourth.',
-    'Cookbook Editor', 'Ten Speed Press', 'CIA Greystone',
-    'Oakland', 37.8199, -122.2569, 166,
-    'Gemini', 'Socially on weekends', 'Non-smoker', 'Sometimes', 'Long-term partner',
-    'La Vie En Rose', 'Édith Piaf', 'https://images.unsplash.com/photo-1502602898657-3e91760cbb34?w=900&h=1200&fit=crop&q=85',
-    ARRAY['Cooking', 'Coffee', 'Natural Wine', 'Reading', 'Travel', 'Street Food']::text[], '[{"question":"The quickest way to my heart is","answer":"Ordering extra fries for the table and actually splitting the last bite."}]'::jsonb, true, false,
-    now() - interval '35 minutes', true, false, 18, 45, 80, ARRAY['foodies', 'coffee-date', 'serious-daters']::text[]
-  ) on conflict (id) do update set
-    display_name = excluded.display_name, bio = excluded.bio, job_title = excluded.job_title,
-    company = excluded.company, school = excluded.school, city = excluded.city,
-    anthem_title = excluded.anthem_title, anthem_artist = excluded.anthem_artist,
-    anthem_cover_url = excluded.anthem_cover_url, interests = excluded.interests,
-    prompts = excluded.prompts, verified = excluded.verified, explore_tags = excluded.explore_tags,
-    last_active_at = excluded.last_active_at, updated_at = now();
-  delete from public.profile_photos where profile_id = v_uid;
-  insert into public.profile_photos (profile_id, url, position, is_primary) values (v_uid, 'https://images.unsplash.com/photo-1488426862026-3ee34a7d66df?w=900&h=1200&fit=crop&crop=faces&q=85', 0, true);
-  insert into public.profile_photos (profile_id, url, position, is_primary) values (v_uid, 'https://images.unsplash.com/photo-1504754524776-8f4f37790ca0?w=900&h=1200&fit=crop&q=85', 1, false);
-  insert into public.profile_photos (profile_id, url, position, is_primary) values (v_uid, 'https://images.unsplash.com/photo-1499856871958-5b9627545d1a?w=900&h=1200&fit=crop&q=85', 2, false);
-
-  -- Ethan Wright (ethan)
-  select id into v_uid from auth.users where lower(email) = lower('ethan.wright@seed.tinderclone.app') limit 1;
-  if v_uid is null then
-    v_uid := '10000000-0000-4000-8000-000000000013'::uuid;
-    insert into auth.users (
-      instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
-      raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
-      confirmation_token, email_change, email_change_token_new, recovery_token
-    ) values (
-      '00000000-0000-0000-0000-000000000000', v_uid, 'authenticated', 'authenticated',
-      'ethan.wright@seed.tinderclone.app', v_seed_pw, now(),
-      '{"provider":"email","providers":["email"]}'::jsonb,
-      '{"display_name":"Ethan Wright"}'::jsonb, now(), now(),
-      '', '', '', ''
-    );
-    insert into auth.identities (
-      id, user_id, identity_data, provider, provider_id, last_sign_in_at, created_at, updated_at
-    ) values (
-      gen_random_uuid(), v_uid,
-      jsonb_build_object('sub', v_uid::text, 'email', 'ethan.wright@seed.tinderclone.app', 'email_verified', true),
-      'email', v_uid::text, now(), now(), now()
-    ) on conflict do nothing;
-  end if;
-  insert into public.profiles (
-    id, email, display_name, birth_date, gender, interested_in, bio, job_title, company, school,
-    city, latitude, longitude, height_cm, zodiac, drinking, smoking, workout, looking_for,
-    anthem_title, anthem_artist, anthem_cover_url, interests, prompts, verified, is_demo,
-    last_active_at, show_read_receipts, global_mode, min_age, max_age, max_distance_km, explore_tags
-  ) values (
-    v_uid, 'ethan.wright@seed.tinderclone.app', 'Ethan Wright', '1995-03-30'::date,
-    'Man', 'everyone', 'Industrial designer building espresso gear. Weekend cyclist, weekday terrible joke teller. Dog dad to a chaotic corgi named Miso.',
-    'Industrial Designer', 'Fellow Products', 'ArtCenter',
-    'San Francisco', 37.7694, -122.4862, 181,
-    'Aries', 'Socially on weekends', 'Non-smoker', 'Often', 'Long-term, open to short',
-    'Daylight', 'David Kushner', 'https://images.unsplash.com/photo-1476514525535-07fb3b4ae5f1?w=900&h=1200&fit=crop&q=85',
-    ARRAY['Coffee', 'Design', 'Dogs', 'Hiking', 'Architecture', 'Road Trips']::text[], '[{"question":"My green flag is","answer":"My dog will absolutely vouch for me and I always carry spare phone chargers."}]'::jsonb, true, false,
-    now() - interval '41 minutes', true, false, 18, 45, 80, ARRAY['coffee-date', 'creative-minds', 'fitness']::text[]
-  ) on conflict (id) do update set
-    display_name = excluded.display_name, bio = excluded.bio, job_title = excluded.job_title,
-    company = excluded.company, school = excluded.school, city = excluded.city,
-    anthem_title = excluded.anthem_title, anthem_artist = excluded.anthem_artist,
-    anthem_cover_url = excluded.anthem_cover_url, interests = excluded.interests,
-    prompts = excluded.prompts, verified = excluded.verified, explore_tags = excluded.explore_tags,
-    last_active_at = excluded.last_active_at, updated_at = now();
-  delete from public.profile_photos where profile_id = v_uid;
-  insert into public.profile_photos (profile_id, url, position, is_primary) values (v_uid, 'https://images.unsplash.com/photo-1501196354995-cbb51c65aaea?w=900&h=1200&fit=crop&crop=faces&q=85', 0, true);
-  insert into public.profile_photos (profile_id, url, position, is_primary) values (v_uid, 'https://images.unsplash.com/photo-1511920170033-f8396924c348?w=900&h=1200&fit=crop&q=85', 1, false);
-  insert into public.profile_photos (profile_id, url, position, is_primary) values (v_uid, 'https://images.unsplash.com/photo-1587300003388-59208cc962cb?w=900&h=1200&fit=crop&q=85', 2, false);
-
-  -- Amara Osei (amara)
-  select id into v_uid from auth.users where lower(email) = lower('amara.osei@seed.tinderclone.app') limit 1;
-  if v_uid is null then
-    v_uid := '10000000-0000-4000-8000-000000000014'::uuid;
-    insert into auth.users (
-      instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
-      raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
-      confirmation_token, email_change, email_change_token_new, recovery_token
-    ) values (
-      '00000000-0000-0000-0000-000000000000', v_uid, 'authenticated', 'authenticated',
-      'amara.osei@seed.tinderclone.app', v_seed_pw, now(),
-      '{"provider":"email","providers":["email"]}'::jsonb,
-      '{"display_name":"Amara Osei"}'::jsonb, now(), now(),
-      '', '', '', ''
-    );
-    insert into auth.identities (
-      id, user_id, identity_data, provider, provider_id, last_sign_in_at, created_at, updated_at
-    ) values (
-      gen_random_uuid(), v_uid,
-      jsonb_build_object('sub', v_uid::text, 'email', 'amara.osei@seed.tinderclone.app', 'email_verified', true),
-      'email', v_uid::text, now(), now(), now()
-    ) on conflict do nothing;
-  end if;
-  insert into public.profiles (
-    id, email, display_name, birth_date, gender, interested_in, bio, job_title, company, school,
-    city, latitude, longitude, height_cm, zodiac, drinking, smoking, workout, looking_for,
-    anthem_title, anthem_artist, anthem_cover_url, interests, prompts, verified, is_demo,
-    last_active_at, show_read_receipts, global_mode, min_age, max_age, max_distance_km, explore_tags
-  ) values (
-    v_uid, 'amara.osei@seed.tinderclone.app', 'Amara Osei', '1997-11-27'::date,
-    'Woman', 'everyone', 'Documentary filmmaker & vinyl collector. Tell me the strangest true story you know and where to find the best live DJ set tonight.',
-    'Filmmaker', 'Independent', 'NYU Tisch',
-    'San Francisco', 37.7726, -122.4313, 171,
-    'Sagittarius', 'Socially on weekends', 'Social smoker', 'Often', 'Still figuring it out',
-    'Free Mind', 'Tems', 'https://images.unsplash.com/photo-1499678329028-101435549a4e?w=900&h=1200&fit=crop&q=85',
-    ARRAY['Indie Film', 'Vinyl Records', 'Live Music', 'Travel', 'Photography', 'Art Galleries']::text[], '[{"question":"You should leave a comment if","answer":"You have a movie recommendation that changed how you see the world."}]'::jsonb, true, false,
-    now() - interval '52 minutes', true, false, 18, 45, 80, ARRAY['creative-minds', 'music-lovers', 'night-owls', 'travelers']::text[]
-  ) on conflict (id) do update set
-    display_name = excluded.display_name, bio = excluded.bio, job_title = excluded.job_title,
-    company = excluded.company, school = excluded.school, city = excluded.city,
-    anthem_title = excluded.anthem_title, anthem_artist = excluded.anthem_artist,
-    anthem_cover_url = excluded.anthem_cover_url, interests = excluded.interests,
-    prompts = excluded.prompts, verified = excluded.verified, explore_tags = excluded.explore_tags,
-    last_active_at = excluded.last_active_at, updated_at = now();
-  delete from public.profile_photos where profile_id = v_uid;
-  insert into public.profile_photos (profile_id, url, position, is_primary) values (v_uid, 'https://images.unsplash.com/photo-1531123897727-8f129e1688ce?w=900&h=1200&fit=crop&crop=faces&q=85', 0, true);
-  insert into public.profile_photos (profile_id, url, position, is_primary) values (v_uid, 'https://images.unsplash.com/photo-1492691527719-9d1e07e534b4?w=900&h=1200&fit=crop&q=85', 1, false);
-  insert into public.profile_photos (profile_id, url, position, is_primary) values (v_uid, 'https://images.unsplash.com/photo-1526772662000-3f88f10405ff?w=900&h=1200&fit=crop&q=85', 2, false);
-
-  -- Julian Santos (julian)
-  select id into v_uid from auth.users where lower(email) = lower('julian.santos@seed.tinderclone.app') limit 1;
-  if v_uid is null then
-    v_uid := '10000000-0000-4000-8000-000000000015'::uuid;
-    insert into auth.users (
-      instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
-      raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
-      confirmation_token, email_change, email_change_token_new, recovery_token
-    ) values (
-      '00000000-0000-0000-0000-000000000000', v_uid, 'authenticated', 'authenticated',
-      'julian.santos@seed.tinderclone.app', v_seed_pw, now(),
-      '{"provider":"email","providers":["email"]}'::jsonb,
-      '{"display_name":"Julian Santos"}'::jsonb, now(), now(),
-      '', '', '', ''
-    );
-    insert into auth.identities (
-      id, user_id, identity_data, provider, provider_id, last_sign_in_at, created_at, updated_at
-    ) values (
-      gen_random_uuid(), v_uid,
-      jsonb_build_object('sub', v_uid::text, 'email', 'julian.santos@seed.tinderclone.app', 'email_verified', true),
-      'email', v_uid::text, now(), now(), now()
-    ) on conflict do nothing;
-  end if;
-  insert into public.profiles (
-    id, email, display_name, birth_date, gender, interested_in, bio, job_title, company, school,
-    city, latitude, longitude, height_cm, zodiac, drinking, smoking, workout, looking_for,
-    anthem_title, anthem_artist, anthem_cover_url, interests, prompts, verified, is_demo,
-    last_active_at, show_read_receipts, global_mode, min_age, max_age, max_distance_km, explore_tags
-  ) values (
-    v_uid, 'julian.santos@seed.tinderclone.app', 'Julian Santos', '1998-08-09'::date,
-    'Man', 'everyone', 'Tennis coach & PT student. Early mornings on the court, lazy afternoons with iced matcha, and zero chill during trivia night.',
-    'Physical Therapist', 'Bay Club', 'UCSF',
-    'Daly City', 37.6879, -122.4702, 184,
-    'Leo', 'Not for me', 'Non-smoker', 'Everyday', 'Long-term partner',
-    'As It Was', 'Harry Styles', 'https://images.unsplash.com/photo-1504150558240-0b4fd8946624?w=900&h=1200&fit=crop&q=85',
-    ARRAY['Tennis', 'Running', 'Trivia Nights', 'Specialty Tea', 'Travel', 'Cooking']::text[], '[{"question":"I''m overly competitive about","answer":"Mixed doubles tennis and picking the exact right avocado at Trader Joe''s."}]'::jsonb, false, false,
-    now() - interval '64 minutes', true, false, 18, 45, 80, ARRAY['fitness', 'serious-daters', 'foodies']::text[]
-  ) on conflict (id) do update set
-    display_name = excluded.display_name, bio = excluded.bio, job_title = excluded.job_title,
-    company = excluded.company, school = excluded.school, city = excluded.city,
-    anthem_title = excluded.anthem_title, anthem_artist = excluded.anthem_artist,
-    anthem_cover_url = excluded.anthem_cover_url, interests = excluded.interests,
-    prompts = excluded.prompts, verified = excluded.verified, explore_tags = excluded.explore_tags,
-    last_active_at = excluded.last_active_at, updated_at = now();
-  delete from public.profile_photos where profile_id = v_uid;
-  insert into public.profile_photos (profile_id, url, position, is_primary) values (v_uid, 'https://images.unsplash.com/photo-1492562080023-ab3db95bfbce?w=900&h=1200&fit=crop&crop=faces&q=85', 0, true);
-  insert into public.profile_photos (profile_id, url, position, is_primary) values (v_uid, 'https://images.unsplash.com/photo-1476480862126-209bfaa8edc8?w=900&h=1200&fit=crop&q=85', 1, false);
-  insert into public.profile_photos (profile_id, url, position, is_primary) values (v_uid, 'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?w=900&h=1200&fit=crop&q=85', 2, false);
-
-  -- Nina Patel (nina)
-  select id into v_uid from auth.users where lower(email) = lower('nina.patel@seed.tinderclone.app') limit 1;
-  if v_uid is null then
-    v_uid := '10000000-0000-4000-8000-000000000016'::uuid;
-    insert into auth.users (
-      instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
-      raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
-      confirmation_token, email_change, email_change_token_new, recovery_token
-    ) values (
-      '00000000-0000-0000-0000-000000000000', v_uid, 'authenticated', 'authenticated',
-      'nina.patel@seed.tinderclone.app', v_seed_pw, now(),
-      '{"provider":"email","providers":["email"]}'::jsonb,
-      '{"display_name":"Nina Patel"}'::jsonb, now(), now(),
-      '', '', '', ''
-    );
-    insert into auth.identities (
-      id, user_id, identity_data, provider, provider_id, last_sign_in_at, created_at, updated_at
-    ) values (
-      gen_random_uuid(), v_uid,
-      jsonb_build_object('sub', v_uid::text, 'email', 'nina.patel@seed.tinderclone.app', 'email_verified', true),
-      'email', v_uid::text, now(), now(), now()
-    ) on conflict do nothing;
-  end if;
-  insert into public.profiles (
-    id, email, display_name, birth_date, gender, interested_in, bio, job_title, company, school,
-    city, latitude, longitude, height_cm, zodiac, drinking, smoking, workout, looking_for,
-    anthem_title, anthem_artist, anthem_cover_url, interests, prompts, verified, is_demo,
-    last_active_at, show_read_receipts, global_mode, min_age, max_age, max_distance_km, explore_tags
-  ) values (
-    v_uid, 'nina.patel@seed.tinderclone.app', 'Nina Patel', '2001-01-24'::date,
-    'Woman', 'everyone', 'UX researcher who loves asking too many questions, sunset yoga at Crissy Field, and impulsive weekend flights.',
-    'UX Researcher', 'Airbnb', 'Northwestern',
-    'San Francisco', 37.7989, -122.4662, 163,
-    'Aquarius', 'Socially on weekends', 'Non-smoker', 'Often', 'Long-term, open to short',
-    'Cruel Summer', 'Taylor Swift', 'https://images.unsplash.com/photo-1516483638261-f4dbaf036963?w=900&h=1200&fit=crop&q=85',
-    ARRAY['Yoga', 'Travel', 'Podcasts', 'Coffee', 'Design', 'Stand-up Comedy']::text[], '[{"question":"The best trip I ever took was","answer":"Two weeks in Kyoto eating convenience-store egg sandwiches and hiking bamboo trails."}]'::jsonb, true, false,
-    now() - interval '73 minutes', true, false, 18, 45, 80, ARRAY['travelers', 'coffee-date', 'fitness']::text[]
-  ) on conflict (id) do update set
-    display_name = excluded.display_name, bio = excluded.bio, job_title = excluded.job_title,
-    company = excluded.company, school = excluded.school, city = excluded.city,
-    anthem_title = excluded.anthem_title, anthem_artist = excluded.anthem_artist,
-    anthem_cover_url = excluded.anthem_cover_url, interests = excluded.interests,
-    prompts = excluded.prompts, verified = excluded.verified, explore_tags = excluded.explore_tags,
-    last_active_at = excluded.last_active_at, updated_at = now();
-  delete from public.profile_photos where profile_id = v_uid;
-  insert into public.profile_photos (profile_id, url, position, is_primary) values (v_uid, 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=900&h=1200&fit=crop&crop=faces&q=85', 0, true);
-  insert into public.profile_photos (profile_id, url, position, is_primary) values (v_uid, 'https://images.unsplash.com/photo-1506126613408-eca07ce68773?w=900&h=1200&fit=crop&q=85', 1, false);
-  insert into public.profile_photos (profile_id, url, position, is_primary) values (v_uid, 'https://images.unsplash.com/photo-1493976040374-85c8e12f0c0e?w=900&h=1200&fit=crop&q=85', 2, false);
-
-  -- Omar Hassan (omar)
-  select id into v_uid from auth.users where lower(email) = lower('omar.hassan@seed.tinderclone.app') limit 1;
-  if v_uid is null then
-    v_uid := '10000000-0000-4000-8000-000000000017'::uuid;
-    insert into auth.users (
-      instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
-      raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
-      confirmation_token, email_change, email_change_token_new, recovery_token
-    ) values (
-      '00000000-0000-0000-0000-000000000000', v_uid, 'authenticated', 'authenticated',
-      'omar.hassan@seed.tinderclone.app', v_seed_pw, now(),
-      '{"provider":"email","providers":["email"]}'::jsonb,
-      '{"display_name":"Omar Hassan"}'::jsonb, now(), now(),
-      '', '', '', ''
-    );
-    insert into auth.identities (
-      id, user_id, identity_data, provider, provider_id, last_sign_in_at, created_at, updated_at
-    ) values (
-      gen_random_uuid(), v_uid,
-      jsonb_build_object('sub', v_uid::text, 'email', 'omar.hassan@seed.tinderclone.app', 'email_verified', true),
-      'email', v_uid::text, now(), now(), now()
-    ) on conflict do nothing;
-  end if;
-  insert into public.profiles (
-    id, email, display_name, birth_date, gender, interested_in, bio, job_title, company, school,
-    city, latitude, longitude, height_cm, zodiac, drinking, smoking, workout, looking_for,
-    anthem_title, anthem_artist, anthem_cover_url, interests, prompts, verified, is_demo,
-    last_active_at, show_read_receipts, global_mode, min_age, max_age, max_distance_km, explore_tags
-  ) values (
-    v_uid, 'omar.hassan@seed.tinderclone.app', 'Omar Hassan', '1994-12-16'::date,
-    'Man', 'everyone', 'Venture analyst, amateur chef, and hopeless romantic who still makes real dinner reservations. Bonus points if you speak another language.',
-    'Principal', 'Sequoia Arc', 'Wharton',
-    'San Francisco', 37.7916, -122.4044, 182,
-    'Sagittarius', 'On special occasions', 'Non-smoker', 'Often', 'Long-term partner',
-    'Location', 'Khalid', 'https://images.unsplash.com/photo-1523906834658-6e24ef2386f9?w=900&h=1200&fit=crop&q=85',
-    ARRAY['Cooking', 'Travel', 'Reading', 'Architecture', 'Live Music', 'Tennis']::text[], '[{"question":"We''ll get along if","answer":"You''d rather take a two-hour dinner walk than stare at a phone."}]'::jsonb, true, false,
-    now() - interval '88 minutes', true, false, 18, 45, 80, ARRAY['serious-daters', 'foodies', 'travelers']::text[]
-  ) on conflict (id) do update set
-    display_name = excluded.display_name, bio = excluded.bio, job_title = excluded.job_title,
-    company = excluded.company, school = excluded.school, city = excluded.city,
-    anthem_title = excluded.anthem_title, anthem_artist = excluded.anthem_artist,
-    anthem_cover_url = excluded.anthem_cover_url, interests = excluded.interests,
-    prompts = excluded.prompts, verified = excluded.verified, explore_tags = excluded.explore_tags,
-    last_active_at = excluded.last_active_at, updated_at = now();
-  delete from public.profile_photos where profile_id = v_uid;
-  insert into public.profile_photos (profile_id, url, position, is_primary) values (v_uid, 'https://images.unsplash.com/photo-1504257432389-52343af06ae3?w=900&h=1200&fit=crop&crop=faces&q=85', 0, true);
-  insert into public.profile_photos (profile_id, url, position, is_primary) values (v_uid, 'https://images.unsplash.com/photo-1513407030348-c983a97b98d8?w=900&h=1200&fit=crop&q=85', 1, false);
-  insert into public.profile_photos (profile_id, url, position, is_primary) values (v_uid, 'https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?w=900&h=1200&fit=crop&q=85', 2, false);
-
-  -- Sage Kim (sage)
-  select id into v_uid from auth.users where lower(email) = lower('sage.rivera@seed.tinderclone.app') limit 1;
-  if v_uid is null then
-    v_uid := '10000000-0000-4000-8000-000000000018'::uuid;
-    insert into auth.users (
-      instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
-      raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
-      confirmation_token, email_change, email_change_token_new, recovery_token
-    ) values (
-      '00000000-0000-0000-0000-000000000000', v_uid, 'authenticated', 'authenticated',
-      'sage.rivera@seed.tinderclone.app', v_seed_pw, now(),
-      '{"provider":"email","providers":["email"]}'::jsonb,
-      '{"display_name":"Sage Kim"}'::jsonb, now(), now(),
-      '', '', '', ''
-    );
-    insert into auth.identities (
-      id, user_id, identity_data, provider, provider_id, last_sign_in_at, created_at, updated_at
-    ) values (
-      gen_random_uuid(), v_uid,
-      jsonb_build_object('sub', v_uid::text, 'email', 'sage.rivera@seed.tinderclone.app', 'email_verified', true),
-      'email', v_uid::text, now(), now(), now()
-    ) on conflict do nothing;
-  end if;
-  insert into public.profiles (
-    id, email, display_name, birth_date, gender, interested_in, bio, job_title, company, school,
-    city, latitude, longitude, height_cm, zodiac, drinking, smoking, workout, looking_for,
-    anthem_title, anthem_artist, anthem_cover_url, interests, prompts, verified, is_demo,
-    last_active_at, show_read_receipts, global_mode, min_age, max_age, max_distance_km, explore_tags
-  ) values (
-    v_uid, 'sage.rivera@seed.tinderclone.app', 'Sage Kim', '2000-09-05'::date,
-    'Non-binary', 'everyone', 'Botanical illustrator & community garden regular. Looking for slow mornings, weird indie films, and somebody to share headphones with.',
-    'Illustrator', 'Chronicle Books', 'CCA',
-    'Oakland', 37.8272, -122.2913, 170,
-    'Virgo', 'Sober curious', 'Non-smoker', 'Sometimes', 'Long-term, open to short',
-    'Motion Sickness', 'Phoebe Bridgers', 'https://images.unsplash.com/photo-1441974231531-c6227db76b6e?w=900&h=1200&fit=crop&q=85',
-    ARRAY['Art Galleries', 'Indie Film', 'Specialty Tea', 'Thrifting', 'Cats', 'Reading']::text[], '[{"question":"A perfect Sunday looks like","answer":"Watering the garden, sketching in the sun, and baking cardamom buns."}]'::jsonb, false, false,
-    now() - interval '95 minutes', true, false, 18, 45, 80, ARRAY['creative-minds', 'coffee-date', 'music-lovers']::text[]
-  ) on conflict (id) do update set
-    display_name = excluded.display_name, bio = excluded.bio, job_title = excluded.job_title,
-    company = excluded.company, school = excluded.school, city = excluded.city,
-    anthem_title = excluded.anthem_title, anthem_artist = excluded.anthem_artist,
-    anthem_cover_url = excluded.anthem_cover_url, interests = excluded.interests,
-    prompts = excluded.prompts, verified = excluded.verified, explore_tags = excluded.explore_tags,
-    last_active_at = excluded.last_active_at, updated_at = now();
-  delete from public.profile_photos where profile_id = v_uid;
-  insert into public.profile_photos (profile_id, url, position, is_primary) values (v_uid, 'https://images.unsplash.com/photo-1519699047748-de8e457a634e?w=900&h=1200&fit=crop&crop=faces&q=85', 0, true);
-  insert into public.profile_photos (profile_id, url, position, is_primary) values (v_uid, 'https://images.unsplash.com/photo-1469474968028-56623f02e42e?w=900&h=1200&fit=crop&q=85', 1, false);
-  insert into public.profile_photos (profile_id, url, position, is_primary) values (v_uid, 'https://images.unsplash.com/photo-1533105079780-92b9be482077?w=900&h=1200&fit=crop&q=85', 2, false);
-
-  -- Lucas Meyer (lucas)
-  select id into v_uid from auth.users where lower(email) = lower('lucas.meyer@seed.tinderclone.app') limit 1;
-  if v_uid is null then
-    v_uid := '10000000-0000-4000-8000-000000000019'::uuid;
-    insert into auth.users (
-      instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
-      raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
-      confirmation_token, email_change, email_change_token_new, recovery_token
-    ) values (
-      '00000000-0000-0000-0000-000000000000', v_uid, 'authenticated', 'authenticated',
-      'lucas.meyer@seed.tinderclone.app', v_seed_pw, now(),
-      '{"provider":"email","providers":["email"]}'::jsonb,
-      '{"display_name":"Lucas Meyer"}'::jsonb, now(), now(),
-      '', '', '', ''
-    );
-    insert into auth.identities (
-      id, user_id, identity_data, provider, provider_id, last_sign_in_at, created_at, updated_at
-    ) values (
-      gen_random_uuid(), v_uid,
-      jsonb_build_object('sub', v_uid::text, 'email', 'lucas.meyer@seed.tinderclone.app', 'email_verified', true),
-      'email', v_uid::text, now(), now(), now()
-    ) on conflict do nothing;
-  end if;
-  insert into public.profiles (
-    id, email, display_name, birth_date, gender, interested_in, bio, job_title, company, school,
-    city, latitude, longitude, height_cm, zodiac, drinking, smoking, workout, looking_for,
-    anthem_title, anthem_artist, anthem_cover_url, interests, prompts, verified, is_demo,
-    last_active_at, show_read_receipts, global_mode, min_age, max_age, max_distance_km, explore_tags
-  ) values (
-    v_uid, 'lucas.meyer@seed.tinderclone.app', 'Lucas Meyer', '1996-04-28'::date,
-    'Man', 'everyone', 'Software architect & weekend paraglider. If I''m not fixing a bug I''m probably in Tahoe or testing a new taco truck.',
-    'Staff Engineer', 'Datadog', 'ETH Zurich',
-    'San Francisco', 37.7852, -122.4357, 188,
-    'Taurus', 'Socially on weekends', 'Non-smoker', 'Often', 'Short-term, open to long',
-    'Intro', 'The xx', 'https://images.unsplash.com/photo-1504851149312-7a075b496cc7?w=900&h=1200&fit=crop&q=85',
-    ARRAY['Hiking', 'Road Trips', 'Street Food', 'Climbing', 'Photography', 'Travel']::text[], '[{"question":"Currently obsessed with","answer":"Backpacking Yosemite loops and finding the crispiest fish tacos on Highway 1."}]'::jsonb, true, false,
-    now() - interval '112 minutes', true, false, 18, 45, 80, ARRAY['fitness', 'travelers', 'foodies']::text[]
-  ) on conflict (id) do update set
-    display_name = excluded.display_name, bio = excluded.bio, job_title = excluded.job_title,
-    company = excluded.company, school = excluded.school, city = excluded.city,
-    anthem_title = excluded.anthem_title, anthem_artist = excluded.anthem_artist,
-    anthem_cover_url = excluded.anthem_cover_url, interests = excluded.interests,
-    prompts = excluded.prompts, verified = excluded.verified, explore_tags = excluded.explore_tags,
-    last_active_at = excluded.last_active_at, updated_at = now();
-  delete from public.profile_photos where profile_id = v_uid;
-  insert into public.profile_photos (profile_id, url, position, is_primary) values (v_uid, 'https://images.unsplash.com/photo-1480455624313-e29b44bbfde1?w=900&h=1200&fit=crop&crop=faces&q=85', 0, true);
-  insert into public.profile_photos (profile_id, url, position, is_primary) values (v_uid, 'https://images.unsplash.com/photo-1501785888041-af3ef285b470?w=900&h=1200&fit=crop&q=85', 1, false);
-  insert into public.profile_photos (profile_id, url, position, is_primary) values (v_uid, 'https://images.unsplash.com/photo-1501555088652-021faa106b9b?w=900&h=1200&fit=crop&q=85', 2, false);
-
-  -- Isabella Rossi (isabella)
-  select id into v_uid from auth.users where lower(email) = lower('isabella.rossi@seed.tinderclone.app') limit 1;
-  if v_uid is null then
-    v_uid := '10000000-0000-4000-8000-000000000020'::uuid;
-    insert into auth.users (
-      instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
-      raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
-      confirmation_token, email_change, email_change_token_new, recovery_token
-    ) values (
-      '00000000-0000-0000-0000-000000000000', v_uid, 'authenticated', 'authenticated',
-      'isabella.rossi@seed.tinderclone.app', v_seed_pw, now(),
-      '{"provider":"email","providers":["email"]}'::jsonb,
-      '{"display_name":"Isabella Rossi"}'::jsonb, now(), now(),
-      '', '', '', ''
-    );
-    insert into auth.identities (
-      id, user_id, identity_data, provider, provider_id, last_sign_in_at, created_at, updated_at
-    ) values (
-      gen_random_uuid(), v_uid,
-      jsonb_build_object('sub', v_uid::text, 'email', 'isabella.rossi@seed.tinderclone.app', 'email_verified', true),
-      'email', v_uid::text, now(), now(), now()
-    ) on conflict do nothing;
-  end if;
-  insert into public.profiles (
-    id, email, display_name, birth_date, gender, interested_in, bio, job_title, company, school,
-    city, latitude, longitude, height_cm, zodiac, drinking, smoking, workout, looking_for,
-    anthem_title, anthem_artist, anthem_cover_url, interests, prompts, verified, is_demo,
-    last_active_at, show_read_receipts, global_mode, min_age, max_age, max_distance_km, explore_tags
-  ) values (
-    v_uid, 'isabella.rossi@seed.tinderclone.app', 'Isabella Rossi', '1998-02-17'::date,
-    'Woman', 'everyone', 'Fashion buyer with an obsession for espresso martinis, coastal road trips, and golden hour rooftops. Take me somewhere with great acoustics.',
-    'Fashion Buyer', 'Everlane', 'FIT',
-    'San Francisco', 37.788, -122.4075, 170,
-    'Aquarius', 'Socially on weekends', 'Non-smoker', 'Often', 'Long-term, open to short',
-    'Levitating', 'Dua Lipa', 'https://images.unsplash.com/photo-1519904981063-b0cf448d479e?w=900&h=1200&fit=crop&q=85',
-    ARRAY['Travel', 'Live Music', 'Natural Wine', 'Pilates', 'Thrifting', 'Photography']::text[], '[{"question":"I''ll fall for you if","answer":"You plan a surprise date and have an unbeatable taste in restaurants."}]'::jsonb, true, false,
-    now() - interval '120 minutes', true, false, 18, 45, 80, ARRAY['night-owls', 'music-lovers', 'travelers', 'foodies']::text[]
-  ) on conflict (id) do update set
-    display_name = excluded.display_name, bio = excluded.bio, job_title = excluded.job_title,
-    company = excluded.company, school = excluded.school, city = excluded.city,
-    anthem_title = excluded.anthem_title, anthem_artist = excluded.anthem_artist,
-    anthem_cover_url = excluded.anthem_cover_url, interests = excluded.interests,
-    prompts = excluded.prompts, verified = excluded.verified, explore_tags = excluded.explore_tags,
-    last_active_at = excluded.last_active_at, updated_at = now();
-  delete from public.profile_photos where profile_id = v_uid;
-  insert into public.profile_photos (profile_id, url, position, is_primary) values (v_uid, 'https://images.unsplash.com/photo-1508214751196-bcfd4ca60f91?w=900&h=1200&fit=crop&crop=faces&q=85', 0, true);
-  insert into public.profile_photos (profile_id, url, position, is_primary) values (v_uid, 'https://images.unsplash.com/photo-1484950763426-56b5bf172dbb?w=900&h=1200&fit=crop&q=85', 1, false);
-  insert into public.profile_photos (profile_id, url, position, is_primary) values (v_uid, 'https://images.unsplash.com/photo-1526392060635-9d6019884377?w=900&h=1200&fit=crop&q=85', 2, false);
-
-  -- Teo Nakamura (teo)
-  select id into v_uid from auth.users where lower(email) = lower('teo.nakamura@seed.tinderclone.app') limit 1;
-  if v_uid is null then
-    v_uid := '10000000-0000-4000-8000-000000000021'::uuid;
-    insert into auth.users (
-      instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
-      raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
-      confirmation_token, email_change, email_change_token_new, recovery_token
-    ) values (
-      '00000000-0000-0000-0000-000000000000', v_uid, 'authenticated', 'authenticated',
-      'teo.nakamura@seed.tinderclone.app', v_seed_pw, now(),
-      '{"provider":"email","providers":["email"]}'::jsonb,
-      '{"display_name":"Teo Nakamura"}'::jsonb, now(), now(),
-      '', '', '', ''
-    );
-    insert into auth.identities (
-      id, user_id, identity_data, provider, provider_id, last_sign_in_at, created_at, updated_at
-    ) values (
-      gen_random_uuid(), v_uid,
-      jsonb_build_object('sub', v_uid::text, 'email', 'teo.nakamura@seed.tinderclone.app', 'email_verified', true),
-      'email', v_uid::text, now(), now(), now()
-    ) on conflict do nothing;
-  end if;
-  insert into public.profiles (
-    id, email, display_name, birth_date, gender, interested_in, bio, job_title, company, school,
-    city, latitude, longitude, height_cm, zodiac, drinking, smoking, workout, looking_for,
-    anthem_title, anthem_artist, anthem_cover_url, interests, prompts, verified, is_demo,
-    last_active_at, show_read_receipts, global_mode, min_age, max_age, max_distance_km, explore_tags
-  ) values (
-    v_uid, 'teo.nakamura@seed.tinderclone.app', 'Teo Nakamura', '1997-06-02'::date,
-    'Man', 'everyone', 'Creative coder, modular synth tinkerer, and night-market regular. Always looking for late-night pho or someone to trade playlists with.',
-    'Creative Technologist', 'Adobe', 'CMU',
-    'San Francisco', 37.777, -122.397, 177,
-    'Gemini', 'Socially on weekends', 'Non-smoker', 'Sometimes', 'Short-term, open to long',
-    'Losing You', 'Solange', 'https://images.unsplash.com/photo-1517836357463-d25dfeac3438?w=900&h=1200&fit=crop&q=85',
-    ARRAY['Live Music', 'Design', 'Street Food', 'Vinyl Records', 'Indie Film', 'Coffee']::text[], '[{"question":"My green flag is","answer":"I''ll build you a custom playlist in 20 minutes flat."}]'::jsonb, false, false,
-    now() - interval '140 minutes', true, false, 18, 45, 80, ARRAY['music-lovers', 'night-owls', 'creative-minds']::text[]
-  ) on conflict (id) do update set
-    display_name = excluded.display_name, bio = excluded.bio, job_title = excluded.job_title,
-    company = excluded.company, school = excluded.school, city = excluded.city,
-    anthem_title = excluded.anthem_title, anthem_artist = excluded.anthem_artist,
-    anthem_cover_url = excluded.anthem_cover_url, interests = excluded.interests,
-    prompts = excluded.prompts, verified = excluded.verified, explore_tags = excluded.explore_tags,
-    last_active_at = excluded.last_active_at, updated_at = now();
-  delete from public.profile_photos where profile_id = v_uid;
-  insert into public.profile_photos (profile_id, url, position, is_primary) values (v_uid, 'https://images.unsplash.com/photo-1530268729831-4b0b9e170218?w=900&h=1200&fit=crop&crop=faces&q=85', 0, true);
-  insert into public.profile_photos (profile_id, url, position, is_primary) values (v_uid, 'https://images.unsplash.com/photo-1530281700549-e82e7bf110d6?w=900&h=1200&fit=crop&q=85', 1, false);
-  insert into public.profile_photos (profile_id, url, position, is_primary) values (v_uid, 'https://images.unsplash.com/photo-1518717758536-85ae29035b6d?w=900&h=1200&fit=crop&q=85', 2, false);
-
-  -- Camille Laurent (camille)
-  select id into v_uid from auth.users where lower(email) = lower('camille.laurent@seed.tinderclone.app') limit 1;
-  if v_uid is null then
-    v_uid := '10000000-0000-4000-8000-000000000022'::uuid;
-    insert into auth.users (
-      instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
-      raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
-      confirmation_token, email_change, email_change_token_new, recovery_token
-    ) values (
-      '00000000-0000-0000-0000-000000000000', v_uid, 'authenticated', 'authenticated',
-      'camille.laurent@seed.tinderclone.app', v_seed_pw, now(),
-      '{"provider":"email","providers":["email"]}'::jsonb,
-      '{"display_name":"Camille Laurent"}'::jsonb, now(), now(),
-      '', '', '', ''
-    );
-    insert into auth.identities (
-      id, user_id, identity_data, provider, provider_id, last_sign_in_at, created_at, updated_at
-    ) values (
-      gen_random_uuid(), v_uid,
-      jsonb_build_object('sub', v_uid::text, 'email', 'camille.laurent@seed.tinderclone.app', 'email_verified', true),
-      'email', v_uid::text, now(), now(), now()
-    ) on conflict do nothing;
-  end if;
-  insert into public.profiles (
-    id, email, display_name, birth_date, gender, interested_in, bio, job_title, company, school,
-    city, latitude, longitude, height_cm, zodiac, drinking, smoking, workout, looking_for,
-    anthem_title, anthem_artist, anthem_cover_url, interests, prompts, verified, is_demo,
-    last_active_at, show_read_receipts, global_mode, min_age, max_age, max_distance_km, explore_tags
-  ) values (
-    v_uid, 'camille.laurent@seed.tinderclone.app', 'Camille Laurent', '1996-10-19'::date,
-    'Woman', 'everyone', 'Biotech strategist by day, stand-up comedy regular by night. Fluent in sarcasm, French, and ordering too many appetizers.',
-    'Strategy Lead', 'Genentech', 'Columbia',
-    'San Francisco', 37.7652, -122.4055, 167,
-    'Libra', 'Socially on weekends', 'Non-smoker', 'Often', 'Long-term partner',
-    'Dreams', 'Fleetwood Mac', 'https://images.unsplash.com/photo-1548199973-03cce0bbc87b?w=900&h=1200&fit=crop&q=85',
-    ARRAY['Stand-up Comedy', 'Natural Wine', 'Running', 'Travel', 'Reading', 'Trivia Nights']::text[], '[{"question":"Two truths and a lie","answer":"I''ve done an open mic in Paris, I own zero black shirts, I ran Bay to Breakers in a lobster suit."}]'::jsonb, true, false,
-    now() - interval '155 minutes', true, false, 18, 45, 80, ARRAY['serious-daters', 'night-owls', 'foodies']::text[]
-  ) on conflict (id) do update set
-    display_name = excluded.display_name, bio = excluded.bio, job_title = excluded.job_title,
-    company = excluded.company, school = excluded.school, city = excluded.city,
-    anthem_title = excluded.anthem_title, anthem_artist = excluded.anthem_artist,
-    anthem_cover_url = excluded.anthem_cover_url, interests = excluded.interests,
-    prompts = excluded.prompts, verified = excluded.verified, explore_tags = excluded.explore_tags,
-    last_active_at = excluded.last_active_at, updated_at = now();
-  delete from public.profile_photos where profile_id = v_uid;
-  insert into public.profile_photos (profile_id, url, position, is_primary) values (v_uid, 'https://images.unsplash.com/photo-1438761681033-6461ffad8d80?w=900&h=1200&fit=crop&crop=faces&q=85', 0, true);
-  insert into public.profile_photos (profile_id, url, position, is_primary) values (v_uid, 'https://images.unsplash.com/photo-1502823403499-6ccfcf4fb453?w=900&h=1200&fit=crop&q=85', 1, false);
-  insert into public.profile_photos (profile_id, url, position, is_primary) values (v_uid, 'https://images.unsplash.com/photo-1487412720507-e7ab37603c6f?w=900&h=1200&fit=crop&q=85', 2, false);
-
-  -- Mateo Silva (mateo)
-  select id into v_uid from auth.users where lower(email) = lower('mateo.silva@seed.tinderclone.app') limit 1;
-  if v_uid is null then
-    v_uid := '10000000-0000-4000-8000-000000000023'::uuid;
-    insert into auth.users (
-      instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
-      raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
-      confirmation_token, email_change, email_change_token_new, recovery_token
-    ) values (
-      '00000000-0000-0000-0000-000000000000', v_uid, 'authenticated', 'authenticated',
-      'mateo.silva@seed.tinderclone.app', v_seed_pw, now(),
-      '{"provider":"email","providers":["email"]}'::jsonb,
-      '{"display_name":"Mateo Silva"}'::jsonb, now(), now(),
-      '', '', '', ''
-    );
-    insert into auth.identities (
-      id, user_id, identity_data, provider, provider_id, last_sign_in_at, created_at, updated_at
-    ) values (
-      gen_random_uuid(), v_uid,
-      jsonb_build_object('sub', v_uid::text, 'email', 'mateo.silva@seed.tinderclone.app', 'email_verified', true),
-      'email', v_uid::text, now(), now(), now()
-    ) on conflict do nothing;
-  end if;
-  insert into public.profiles (
-    id, email, display_name, birth_date, gender, interested_in, bio, job_title, company, school,
-    city, latitude, longitude, height_cm, zodiac, drinking, smoking, workout, looking_for,
-    anthem_title, anthem_artist, anthem_cover_url, interests, prompts, verified, is_demo,
-    last_active_at, show_read_receipts, global_mode, min_age, max_age, max_distance_km, explore_tags
-  ) values (
-    v_uid, 'mateo.silva@seed.tinderclone.app', 'Mateo Silva', '1999-05-07'::date,
-    'Man', 'everyone', 'Roaster & green-coffee buyer who spends half the year chasing harvests in Colombia and the other half chasing swells in Pacifica.',
-    'Coffee Roaster', 'Sightglass', 'San Francisco State',
-    'Pacifica', 37.6138, -122.4869, 179,
-    'Taurus', 'On special occasions', 'Non-smoker', 'Often', 'Long-term, open to short',
-    'Sunset Lover', 'Petit Biscuit', 'https://images.unsplash.com/photo-1524250502761-1ac6f2e30d43?w=900&h=1200&fit=crop&q=85',
-    ARRAY['Coffee', 'Surfing', 'Travel', 'Road Trips', 'Cooking', 'Dogs']::text[], '[{"question":"The quickest way to my heart is","answer":"Dawn patrol surf followed by a cortado and a warm almond croissant."}]'::jsonb, true, false,
-    now() - interval '180 minutes', true, false, 18, 45, 80, ARRAY['coffee-date', 'travelers', 'fitness']::text[]
-  ) on conflict (id) do update set
-    display_name = excluded.display_name, bio = excluded.bio, job_title = excluded.job_title,
-    company = excluded.company, school = excluded.school, city = excluded.city,
-    anthem_title = excluded.anthem_title, anthem_artist = excluded.anthem_artist,
-    anthem_cover_url = excluded.anthem_cover_url, interests = excluded.interests,
-    prompts = excluded.prompts, verified = excluded.verified, explore_tags = excluded.explore_tags,
-    last_active_at = excluded.last_active_at, updated_at = now();
-  delete from public.profile_photos where profile_id = v_uid;
-  insert into public.profile_photos (profile_id, url, position, is_primary) values (v_uid, 'https://images.unsplash.com/photo-1522075469751-3a6694fb2f61?w=900&h=1200&fit=crop&crop=faces&q=85', 0, true);
-  insert into public.profile_photos (profile_id, url, position, is_primary) values (v_uid, 'https://images.unsplash.com/photo-1514315384763-ba401779410f?w=900&h=1200&fit=crop&q=85', 1, false);
-  insert into public.profile_photos (profile_id, url, position, is_primary) values (v_uid, 'https://images.unsplash.com/photo-1509967419530-da38b4704bc6?w=900&h=1200&fit=crop&q=85', 2, false);
-
-  -- 6 Pre-seeded incoming likes & superlikes on demo user
-  select id into v_other_id from auth.users where lower(email) = lower('maya.chen@seed.tinderclone.app') limit 1;
-  if v_other_id is not null and not exists (select 1 from public.swipes where swiper_id = v_demo_id and target_id = v_other_id) then
-    insert into public.swipes (swiper_id, target_id, action, created_at)
-    values (v_other_id, v_demo_id, 'superlike', now() - interval '12 minutes')
-    on conflict (swiper_id, target_id) do update set action = excluded.action;
-  end if;
-  select id into v_other_id from auth.users where lower(email) = lower('liam.park@seed.tinderclone.app') limit 1;
-  if v_other_id is not null and not exists (select 1 from public.swipes where swiper_id = v_demo_id and target_id = v_other_id) then
-    insert into public.swipes (swiper_id, target_id, action, created_at)
-    values (v_other_id, v_demo_id, 'superlike', now() - interval '34 minutes')
-    on conflict (swiper_id, target_id) do update set action = excluded.action;
-  end if;
-  select id into v_other_id from auth.users where lower(email) = lower('elena.morales@seed.tinderclone.app') limit 1;
-  if v_other_id is not null and not exists (select 1 from public.swipes where swiper_id = v_demo_id and target_id = v_other_id) then
-    insert into public.swipes (swiper_id, target_id, action, created_at)
-    values (v_other_id, v_demo_id, 'like', now() - interval '56 minutes')
-    on conflict (swiper_id, target_id) do update set action = excluded.action;
-  end if;
-  select id into v_other_id from auth.users where lower(email) = lower('noah.bennett@seed.tinderclone.app') limit 1;
-  if v_other_id is not null and not exists (select 1 from public.swipes where swiper_id = v_demo_id and target_id = v_other_id) then
-    insert into public.swipes (swiper_id, target_id, action, created_at)
-    values (v_other_id, v_demo_id, 'like', now() - interval '78 minutes')
-    on conflict (swiper_id, target_id) do update set action = excluded.action;
-  end if;
-  select id into v_other_id from auth.users where lower(email) = lower('priya.nair@seed.tinderclone.app') limit 1;
-  if v_other_id is not null and not exists (select 1 from public.swipes where swiper_id = v_demo_id and target_id = v_other_id) then
-    insert into public.swipes (swiper_id, target_id, action, created_at)
-    values (v_other_id, v_demo_id, 'like', now() - interval '100 minutes')
-    on conflict (swiper_id, target_id) do update set action = excluded.action;
-  end if;
-  select id into v_other_id from auth.users where lower(email) = lower('zoe.takahashi@seed.tinderclone.app') limit 1;
-  if v_other_id is not null and not exists (select 1 from public.swipes where swiper_id = v_demo_id and target_id = v_other_id) then
-    insert into public.swipes (swiper_id, target_id, action, created_at)
-    values (v_other_id, v_demo_id, 'like', now() - interval '122 minutes')
-    on conflict (swiper_id, target_id) do update set action = excluded.action;
-  end if;
-
-  -- 4 Pre-seeded matches & conversations
-  select id into v_other_id from auth.users where lower(email) = lower('sofia.alvarez@seed.tinderclone.app') limit 1;
-  if v_other_id is not null then
-    insert into public.swipes (swiper_id, target_id, action, created_at) values (v_demo_id, v_other_id, 'superlike', now() - interval '46 hours') on conflict (swiper_id, target_id) do nothing;
-    insert into public.swipes (swiper_id, target_id, action, created_at) values (v_other_id, v_demo_id, 'like', now() - interval '47 hours') on conflict (swiper_id, target_id) do nothing;
-    v_ua := least(v_demo_id, v_other_id);
-    v_ub := greatest(v_demo_id, v_other_id);
-    insert into public.matches (user_a, user_b, matched_by_action, created_at, unmatched_at)
-    values (v_ua, v_ub, 'superlike', now() - interval '46 hours', null)
-    on conflict (user_a, user_b) do update set unmatched_at = null returning id into v_match_id;
-    select count(*) into v_msg_count from public.messages where match_id = v_match_id;
-    if v_msg_count = 0 then
-      insert into public.messages (match_id, sender_id, body, kind, created_at, read_at) values (v_match_id, v_demo_id, 'Okay your Lisbon tile wall story immediately sold me. Favorite spot there?', 'text', now() - interval '2600 minutes', now() - interval '2598 minutes');
-      insert into public.messages (match_id, sender_id, body, kind, created_at, read_at) values (v_match_id, v_other_id, 'Hands down Alfama at 7 AM before the trams fill up! And Pastéis de Belém is actually worth the hype.', 'text', now() - interval '2540 minutes', now() - interval '2538 minutes');
-      insert into public.messages (match_id, sender_id, body, kind, created_at, read_at) values (v_match_id, v_demo_id, 'Noted for my next flight. Meanwhile, best taco in the Mission—settle this for me.', 'text', now() - interval '1800 minutes', now() - interval '1798 minutes');
-      insert into public.messages (match_id, sender_id, body, kind, created_at, read_at) values (v_match_id, v_other_id, 'Taqueria El Farolito at midnight, zero hesitation. Unless we''re going classy, then Loló.', 'text', now() - interval '1750 minutes', now() - interval '1748 minutes');
-      insert into public.messages (match_id, sender_id, body, kind, created_at, read_at) values (v_match_id, v_demo_id, 'Respectable answer. Pour-over at Four Barrel and a gallery walk this Saturday?', 'text', now() - interval '210 minutes', now() - interval '208 minutes');
-      insert into public.messages (match_id, sender_id, body, kind, created_at, read_at) values (v_match_id, v_other_id, 'You had me at Four Barrel! 11 AM works great—I''ll bring my film camera.', 'text', now() - interval '185 minutes', now() - interval '183 minutes');
-      insert into public.messages (match_id, sender_id, body, kind, created_at, read_at) values (v_match_id, v_demo_id, 'Locked in. I''ll try not to bore you with my vinyl opinions.', 'text', now() - interval '140 minutes', now() - interval '138 minutes');
+  for r in
+    select * from jsonb_to_recordset(v_profiles) as x(
+      id uuid, email text, is_demo boolean, display_name text, birth_date date,
+      gender text, interested_in text, bio text, job_title text, company text,
+      school text, city text, latitude double precision, longitude double precision,
+      height_cm integer, zodiac text, drinking text, smoking text, workout text,
+      looking_for text, anthem_title text, anthem_artist text, anthem_cover_url text,
+      interests jsonb, prompts jsonb, verified boolean, explore_tags jsonb,
+      photos jsonb, minutes_ago integer, pre_liked text
+    )
+  loop
+    select id into v_uid from auth.users where lower(email) = lower(r.email) limit 1;
+    if v_uid is null then
+      v_uid := r.id;
+      insert into auth.users (
+        instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
+        raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
+        confirmation_token, email_change, email_change_token_new, recovery_token
+      ) values (
+        '00000000-0000-0000-0000-000000000000', v_uid, 'authenticated', 'authenticated',
+        r.email, case when r.is_demo then v_demo_pw else v_seed_pw end, now(),
+        '{"provider":"email","providers":["email"]}'::jsonb,
+        jsonb_build_object('display_name', r.display_name), now(), now(),
+        '', '', '', ''
+      );
+      insert into auth.identities (
+        id, user_id, identity_data, provider, provider_id, last_sign_in_at, created_at, updated_at
+      ) values (
+        gen_random_uuid(), v_uid,
+        jsonb_build_object('sub', v_uid::text, 'email', r.email, 'email_verified', true),
+        'email', v_uid::text, now(), now(), now()
+      ) on conflict do nothing;
+    elsif r.is_demo then
+      update auth.users
+      set encrypted_password = v_demo_pw, email_confirmed_at = coalesce(email_confirmed_at, now()), updated_at = now()
+      where id = v_uid;
     end if;
-  end if;
-  select id into v_other_id from auth.users where lower(email) = lower('marcus.cole@seed.tinderclone.app') limit 1;
-  if v_other_id is not null then
-    insert into public.swipes (swiper_id, target_id, action, created_at) values (v_demo_id, v_other_id, 'like', now() - interval '20 hours') on conflict (swiper_id, target_id) do nothing;
-    insert into public.swipes (swiper_id, target_id, action, created_at) values (v_other_id, v_demo_id, 'like', now() - interval '21 hours') on conflict (swiper_id, target_id) do nothing;
-    v_ua := least(v_demo_id, v_other_id);
-    v_ub := greatest(v_demo_id, v_other_id);
-    insert into public.matches (user_a, user_b, matched_by_action, created_at, unmatched_at)
-    values (v_ua, v_ub, 'like', now() - interval '20 hours', null)
-    on conflict (user_a, user_b) do update set unmatched_at = null returning id into v_match_id;
-    select count(*) into v_msg_count from public.messages where match_id = v_match_id;
-    if v_msg_count = 0 then
-      insert into public.messages (match_id, sender_id, body, kind, created_at, read_at) values (v_match_id, v_other_id, 'Electric Feel as your anthem? Strong pick. Ever catch MGMT live?', 'text', now() - interval '980 minutes', now() - interval '978 minutes');
-      insert into public.messages (match_id, sender_id, body, kind, created_at, read_at) values (v_match_id, v_demo_id, 'Yes! Twice—and the second show was pure chaos in the best way.', 'text', now() - interval '920 minutes', now() - interval '918 minutes');
-      insert into public.messages (match_id, sender_id, body, kind, created_at, read_at) values (v_match_id, v_other_id, 'Jealous. Also there''s a secret jazz trio playing in North Beach Friday night if you''re free!', 'text', now() - interval '45 minutes', NULL);
+
+    if r.is_demo then
+      v_demo_id := v_uid;
     end if;
-  end if;
-  select id into v_other_id from auth.users where lower(email) = lower('hannah.lindqvist@seed.tinderclone.app') limit 1;
-  if v_other_id is not null then
-    insert into public.swipes (swiper_id, target_id, action, created_at) values (v_demo_id, v_other_id, 'like', now() - interval '5 hours') on conflict (swiper_id, target_id) do nothing;
-    insert into public.swipes (swiper_id, target_id, action, created_at) values (v_other_id, v_demo_id, 'like', now() - interval '6 hours') on conflict (swiper_id, target_id) do nothing;
-    v_ua := least(v_demo_id, v_other_id);
-    v_ub := greatest(v_demo_id, v_other_id);
-    insert into public.matches (user_a, user_b, matched_by_action, created_at, unmatched_at)
-    values (v_ua, v_ub, 'like', now() - interval '5 hours', null)
-    on conflict (user_a, user_b) do update set unmatched_at = null returning id into v_match_id;
-  end if;
-  select id into v_other_id from auth.users where lower(email) = lower('devon.brooks@seed.tinderclone.app') limit 1;
-  if v_other_id is not null then
-    insert into public.swipes (swiper_id, target_id, action, created_at) values (v_demo_id, v_other_id, 'like', now() - interval '72 hours') on conflict (swiper_id, target_id) do nothing;
-    insert into public.swipes (swiper_id, target_id, action, created_at) values (v_other_id, v_demo_id, 'like', now() - interval '73 hours') on conflict (swiper_id, target_id) do nothing;
-    v_ua := least(v_demo_id, v_other_id);
-    v_ub := greatest(v_demo_id, v_other_id);
-    insert into public.matches (user_a, user_b, matched_by_action, created_at, unmatched_at)
-    values (v_ua, v_ub, 'like', now() - interval '72 hours', null)
-    on conflict (user_a, user_b) do update set unmatched_at = null returning id into v_match_id;
-    select count(*) into v_msg_count from public.messages where match_id = v_match_id;
-    if v_msg_count = 0 then
-      insert into public.messages (match_id, sender_id, body, kind, created_at, read_at) values (v_match_id, v_demo_id, 'Important question: what''s your unbeatable 1 AM karaoke track?', 'text', now() - interval '3100 minutes', now() - interval '3098 minutes');
-      insert into public.messages (match_id, sender_id, body, kind, created_at, read_at) values (v_match_id, v_other_id, 'Mr. Brightside obviously, but I can pull off Toxic by Britney if the crowd commits.', 'text', now() - interval '3040 minutes', now() - interval '3038 minutes');
-      insert into public.messages (match_id, sender_id, body, kind, created_at, read_at) values (v_match_id, v_demo_id, 'Incredible range. You''re officially recruited for the next trivia + karaoke night.', 'text', now() - interval '2980 minutes', now() - interval '2978 minutes');
-      insert into public.messages (match_id, sender_id, body, kind, created_at, read_at) values (v_match_id, v_other_id, 'Sign me up! Just promise there''s ramen afterward.', 'text', now() - interval '2950 minutes', now() - interval '2948 minutes');
+
+    insert into public.profiles (
+      id, email, display_name, birth_date, gender, interested_in, bio, job_title, company, school,
+      city, latitude, longitude, height_cm, zodiac, drinking, smoking, workout, looking_for,
+      anthem_title, anthem_artist, anthem_cover_url, interests, prompts, verified, is_demo,
+      last_active_at, show_read_receipts, global_mode, min_age, max_age, max_distance_km, explore_tags
+    ) values (
+      v_uid, r.email, r.display_name, r.birth_date, r.gender, r.interested_in, r.bio, r.job_title, r.company, r.school,
+      r.city, r.latitude, r.longitude, r.height_cm, r.zodiac, r.drinking, r.smoking, r.workout, r.looking_for,
+      r.anthem_title, r.anthem_artist, r.anthem_cover_url,
+      coalesce((select array_agg(v) from jsonb_array_elements_text(r.interests) as v), '{}'::text[]),
+      coalesce(r.prompts, '[]'::jsonb), r.verified, r.is_demo,
+      now() - make_interval(mins => r.minutes_ago), true, false, 18, 45, 80,
+      coalesce((select array_agg(v) from jsonb_array_elements_text(r.explore_tags) as v), '{}'::text[])
+    ) on conflict (id) do update set
+      display_name = excluded.display_name, bio = excluded.bio, job_title = excluded.job_title,
+      company = excluded.company, school = excluded.school, city = excluded.city,
+      anthem_title = excluded.anthem_title, anthem_artist = excluded.anthem_artist,
+      anthem_cover_url = excluded.anthem_cover_url, interests = excluded.interests,
+      prompts = excluded.prompts, verified = excluded.verified, explore_tags = excluded.explore_tags,
+      last_active_at = excluded.last_active_at, updated_at = now();
+
+    delete from public.profile_photos where profile_id = v_uid;
+    v_photo_idx := 0;
+    for v_photo_url in select value from jsonb_array_elements_text(r.photos) loop
+      insert into public.profile_photos (profile_id, url, position, is_primary)
+      values (v_uid, v_photo_url, v_photo_idx, v_photo_idx = 0);
+      v_photo_idx := v_photo_idx + 1;
+    end loop;
+
+    if r.pre_liked is not null and v_demo_id is not null and v_uid <> v_demo_id then
+      if not exists (select 1 from public.swipes where swiper_id = v_demo_id and target_id = v_uid) then
+        insert into public.swipes (swiper_id, target_id, action, created_at)
+        values (v_uid, v_demo_id, r.pre_liked, now() - make_interval(mins => (v_like_idx * 17 + 8)))
+        on conflict (swiper_id, target_id) do update set action = excluded.action;
+      end if;
+      v_like_idx := v_like_idx + 1;
     end if;
+  end loop;
+
+  if v_demo_id is null then
+    raise exception 'Demo user demo@tinderclone.app not found';
   end if;
+
+  for m in
+    select * from jsonb_to_recordset(v_matches) as x(
+      email text, action text, hours_ago integer, msgs jsonb
+    )
+  loop
+    select id into v_other_id from auth.users where lower(email) = lower(m.email) limit 1;
+    if v_other_id is not null then
+      insert into public.swipes (swiper_id, target_id, action, created_at)
+      values (v_demo_id, v_other_id, m.action, now() - make_interval(hours => m.hours_ago))
+      on conflict (swiper_id, target_id) do nothing;
+      insert into public.swipes (swiper_id, target_id, action, created_at)
+      values (v_other_id, v_demo_id, 'like', now() - make_interval(hours => m.hours_ago + 1))
+      on conflict (swiper_id, target_id) do nothing;
+
+      v_ua := least(v_demo_id, v_other_id);
+      v_ub := greatest(v_demo_id, v_other_id);
+      insert into public.matches (user_a, user_b, matched_by_action, created_at, unmatched_at)
+      values (v_ua, v_ub, m.action, now() - make_interval(hours => m.hours_ago), null)
+      on conflict (user_a, user_b) do update set unmatched_at = null
+      returning id into v_match_id;
+
+      if jsonb_array_length(coalesce(m.msgs, '[]'::jsonb)) > 0 then
+        select count(*) into v_msg_count from public.messages where match_id = v_match_id;
+        if v_msg_count = 0 then
+          for msg in
+            select * from jsonb_to_recordset(m.msgs) as y(
+              "from" text, body text, minutes_ago integer, read boolean, kind text, media_url text
+            )
+          loop
+            insert into public.messages (match_id, sender_id, body, kind, media_url, created_at, read_at)
+            values (
+              v_match_id,
+              case when msg."from" = 'demo' then v_demo_id else v_other_id end,
+              msg.body,
+              coalesce(msg.kind, 'text'),
+              msg.media_url,
+              now() - make_interval(mins => msg.minutes_ago),
+              case when msg.read then now() - make_interval(mins => greatest(1, msg.minutes_ago - 2)) else null end
+            );
+          end loop;
+        end if;
+      end if;
+    end if;
+  end loop;
 end $$;
 
 reset search_path;
